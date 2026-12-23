@@ -30,8 +30,15 @@ interface HashStore {
 class RedisStore implements HashStore {
   constructor(private redis: Redis) {}
   async hgetall(key: string) {
-    // automaticDeserialization is off, so values come back as raw strings
-    return (await this.redis.hgetall<Record<string, string>>(key)) ?? null;
+    // With automaticDeserialization off, Upstash returns HGETALL's raw reply:
+    // a flat [field, value, field, value, ...] list rather than an object.
+    const reply = (await this.redis.hgetall(key)) as unknown;
+    if (!reply) return null;
+    if (!Array.isArray(reply)) return reply as Record<string, string>;
+    if (reply.length === 0) return null;
+    const out: Record<string, string> = {};
+    for (let i = 0; i < reply.length; i += 2) out[String(reply[i])] = String(reply[i + 1]);
+    return out;
   }
   async hget(key: string, field: string) {
     return (await this.redis.hget<string>(key, field)) ?? null;
@@ -99,4 +106,5 @@ function createStore(): HashStore {
 const globalForStore = globalThis as unknown as { __pokerStore?: HashStore };
 export const store: HashStore = (globalForStore.__pokerStore ??= createStore());
 
-export const roomKey = (id: string) => `room:${id}`;
+// Every key is namespaced, so this database can be shared with other apps
+export const roomKey = (id: string) => `planning-poker:room:${id}`;
