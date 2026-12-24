@@ -20,9 +20,12 @@ export function PlayerCard({
 }) {
   const faceUp = revealed && player.vote !== null;
   return (
-    <div className="group relative flex w-20 flex-col items-center gap-1.5">
+    <div data-ui="seat" className="group relative flex w-20 flex-col items-center gap-1.5">
       {onKick && <KickButton name={player.name} onKick={onKick} />}
       <div
+        data-ui="card"
+        data-state={faceUp ? "up" : player.voted ? "down" : revealed ? "none" : "empty"}
+        data-value={faceUp ? (player.vote ?? undefined) : undefined}
         className={[
           "flex h-28 w-20 items-center justify-center rounded-xl border-2 text-2xl font-bold transition-all duration-300",
           faceUp
@@ -62,7 +65,7 @@ export function SpectatorGhost({
   onKick?: () => void;
 }) {
   return (
-    <div className="group relative flex w-16 flex-col items-center gap-1">
+    <div data-ui="ghost" className="group relative flex w-16 flex-col items-center gap-1">
       {onKick && <KickButton name={player.name} onKick={onKick} />}
       <svg
         viewBox="0 0 40 46"
@@ -123,7 +126,7 @@ export function Hand({
   onPick: (value: string | null) => void;
 }) {
   return (
-    <section className="sticky bottom-0 -mx-4 border-t border-zinc-200 bg-[var(--background)]/90 px-4 pt-4 pb-6 backdrop-blur dark:border-zinc-800">
+    <section data-ui="hand" className="sticky bottom-0 -mx-4 border-t border-zinc-200 bg-[var(--background)]/90 px-4 pt-4 pb-6 backdrop-blur dark:border-zinc-800">
       <p className="mb-3 text-center text-sm text-zinc-500">
         {disabled ? "Start a new round to vote again" : "Pick your card"}
       </p>
@@ -133,6 +136,8 @@ export function Hand({
           return (
             <button
               key={card}
+              data-ui="hand-card"
+              data-value={card}
               disabled={disabled}
               aria-pressed={isSelected}
               onClick={() => onPick(isSelected ? null : card)}

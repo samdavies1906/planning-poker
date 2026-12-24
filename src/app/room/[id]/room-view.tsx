@@ -128,7 +128,7 @@ export default function RoomView() {
       <StoryInput story={room.story} onSave={(story) => void send({ type: "story", story })} />
 
       <section className="my-8 flex flex-1 flex-col items-center justify-center gap-8">
-        <div className="flex flex-wrap justify-center gap-6">
+        <div data-ui="table" className="flex flex-wrap justify-center gap-6">
           {voters.length === 0 && <p className="text-zinc-500">Waiting for players…</p>}
           {voters.map((p) => (
             <PlayerCard
@@ -146,6 +146,7 @@ export default function RoomView() {
         <div className="flex flex-col items-center gap-2">
           {isHost ? (
             <button
+              data-ui="primary"
               onClick={() => void send({ type: room.revealed ? "reset" : "reveal" })}
               disabled={!room.revealed && votedCount === 0}
               className="rounded-full bg-indigo-600 px-6 py-2.5 font-medium text-white shadow transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
@@ -153,7 +154,7 @@ export default function RoomView() {
               {room.revealed ? "Start new round" : "Reveal cards"}
             </button>
           ) : (
-            <p className="rounded-full border border-zinc-200 px-5 py-2 text-sm text-zinc-500 dark:border-zinc-800">
+            <p data-ui="pill" className="rounded-full border border-zinc-200 px-5 py-2 text-sm text-zinc-500 dark:border-zinc-800">
               Waiting for {host?.name ?? "the host"} to{" "}
               {room.revealed ? "start the next round" : "reveal"}
             </p>
@@ -240,6 +241,7 @@ function JoinForm({
         e.preventDefault();
         if (name.trim()) onJoin({ name: name.trim(), role, spectator });
       }}
+      data-ui="panel"
       className="m-auto w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
     >
       <h1 className="mb-4 text-xl font-semibold">Join room</h1>
@@ -264,6 +266,7 @@ function JoinForm({
       </label>
       <button
         type="submit"
+        data-ui="primary"
         disabled={!name.trim()}
         className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 font-medium text-white transition hover:bg-indigo-500 disabled:opacity-50"
       >

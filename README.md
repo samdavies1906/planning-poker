@@ -25,7 +25,10 @@ accounts and no sign-up.
 - **Presence.** Players who drop away show 💤; anyone gone for 10 minutes is removed.
 - **Your details stay in your browser.** Your name, role and a random player ID are saved in
   localStorage, so you're remembered next time. Change your name with the ✎ next to it.
-- **Light and dark mode**, following your system setting.
+- **11 looks to choose from** in Settings (⚙): the original plus five colour schemes (Aurora,
+  Sunset, Matcha, Glacier, Synthwave) and five themed designs (Poker table, Terminal, Arcade,
+  Blueprint, Notebook). Each person picks their own; it's saved in their browser.
+- **Light and dark mode**, following your system setting, or forced either way in Settings.
 
 <table>
   <tr>
@@ -94,6 +97,8 @@ but not for Vercel.
 src/
   app/
     page.tsx               Home page: create or join a room
+    settings.tsx           The settings menu (⚙)
+    themes.css             The themes, keyed on <html data-theme>
     api/rooms/             Route handlers (create; read and act on a room)
     room/[id]/
       room-view.tsx        The room screen
@@ -105,6 +110,7 @@ src/
   lib/
     room.ts                Room logic and the Redis layout
     store.ts               Redis store, plus an in-memory fallback
+    themes.ts              Theme list, and the script that applies one before first paint
     decks.ts, roles.ts, limits.ts, identity.ts
 docs/screenshots/          Images used in this README
 ```
@@ -117,8 +123,6 @@ npm run dev          # http://localhost:3000, in-memory store
 ```
 
 To use the real database locally, run `vercel link` and `vercel env pull .env.local` first.
-
-Checks: `npx tsc --noEmit`, `npm run lint` and `npm run build`.
 
 ## Deploy to Vercel
 

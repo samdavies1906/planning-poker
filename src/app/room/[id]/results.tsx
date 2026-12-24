@@ -31,11 +31,11 @@ export function Results({ voters, roles }: { voters: Participant[]; roles: Role[
     : byRole.reduce((sum, r) => sum + (r.average ?? 0), 0);
 
   return (
-    <div className="w-full max-w-xl rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+    <div data-ui="panel" className="w-full max-w-xl rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
       <div className="mb-5 flex items-end justify-between border-b border-zinc-200 pb-4 dark:border-zinc-800">
         <div>
           <p className="text-sm text-zinc-500">Total points</p>
-          <p className="text-4xl font-bold">{fmt(total)}</p>
+          <p data-ui="total" className="text-4xl font-bold">{fmt(total)}</p>
         </div>
         <p className="text-right text-sm text-zinc-500">
           {byRole.map((r) => `${r.role.label} ${fmt(r.average)}`).join(" + ")}
@@ -64,6 +64,7 @@ export function Results({ voters, roles }: { voters: Participant[]; roles: Role[
                     <span className="w-7 text-right font-semibold">{card}</span>
                     <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
                       <span
+                        data-ui="bar"
                         className="block h-full rounded-full bg-indigo-500"
                         style={{ width: `${(count / max) * 100}%` }}
                       />
