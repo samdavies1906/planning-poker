@@ -8,9 +8,15 @@ import { getPlayerId, getSavedName, getSavedRole, saveIdentity } from "@/lib/ide
 import type { PublicRoom } from "@/lib/room";
 import { MAX_ROLE_LABEL, MAX_ROLES, type Role } from "@/lib/roles";
 
-const POLL_MS = 1500;
-const HIDDEN_POLL_MS = 5000;
-const HEARTBEAT_MS = 10_000;
+// Polling is the app's main cost (each poll is a function call and a Redis
+// read), so it adapts: quick while the room is busy, slower when idle, and
+// slow in background tabs. Polls also keep you marked as present, so the
+// hidden interval must stay well under the server's 45 s "away" window.
+const ACTIVE_POLL_MS = 2_000;
+const IDLE_POLL_MS = 6_000;
+const HIDDEN_POLL_MS = 15_000;
+/** The room counts as idle after this long without any change. */
+const IDLE_AFTER_MS = 60_000;
 
 type Status = "loading" | "ready" | "not-found" | "kicked" | "error";
 /** role is a Role id */
@@ -58,6 +64,8 @@ export default function RoomView() {
   const joinedAs = chosen ?? (savedName ? { name: savedName, role: savedRole, spectator: false } : null);
   const [actionError, setActionError] = useState<string | null>(null);
   const joinedRef = useRef(joinedAs);
+  /** When the room last changed, or we last did something in it. */
+  const lastActivityRef = useRef(0);
   useEffect(() => {
     joinedRef.current = joinedAs;
   });
@@ -65,6 +73,7 @@ export default function RoomView() {
   const send = useCallback(
     async (body: Record<string, unknown>) => {
       if (!pid) return;
+      lastActivityRef.current = Date.now();
       const res = await fetch(`/api/rooms/${id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -91,15 +100,24 @@ export default function RoomView() {
     setJoinedAs(identity);
     void send({ type: "join", ...identity });
   };
-  const joinName = joinedAs?.name;
 
   // Poll room state
   useEffect(() => {
     if (!pid) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
+    let lastSnapshot = "";
+    let inFlight = false;
+
+    function nextDelay() {
+      if (document.hidden) return HIDDEN_POLL_MS;
+      return Date.now() - lastActivityRef.current < IDLE_AFTER_MS ? ACTIVE_POLL_MS : IDLE_POLL_MS;
+    }
 
     async function poll() {
+      if (inFlight) return; // the running poll will schedule the next one
+      inFlight = true;
+      clearTimeout(timer);
       try {
         const res = await fetch(`/api/rooms/${id}?pid=${pid}`, { cache: "no-store" });
         if (cancelled) return;
@@ -114,7 +132,12 @@ export default function RoomView() {
           setStatus("kicked");
           return; // stop polling
         }
-        setRoom(data);
+        const snapshot = JSON.stringify(data);
+        if (snapshot !== lastSnapshot) {
+          lastSnapshot = snapshot;
+          lastActivityRef.current = Date.now();
+          setRoom(data);
+        }
         setStatus("ready");
         // Auto-join with a saved name, or re-join if we were dropped
         // (e.g. a laptop slept for a while)
@@ -125,23 +148,24 @@ export default function RoomView() {
       } catch {
         if (!cancelled) setStatus((s) => (s === "loading" ? "error" : s));
       }
-      if (!cancelled) timer = setTimeout(poll, document.hidden ? HIDDEN_POLL_MS : POLL_MS);
+      inFlight = false;
+      if (!cancelled) timer = setTimeout(poll, nextDelay());
     }
+
+    // Catch up straight away when the tab comes back into view
+    const onVisible = () => {
+      if (!document.hidden && !cancelled) void poll();
+    };
+    document.addEventListener("visibilitychange", onVisible);
 
     void poll();
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
     // `session` restarts polling after rejoining from the "removed" screen
   }, [id, pid, send, session]);
-
-  // Presence heartbeat
-  useEffect(() => {
-    if (!pid || !joinName) return;
-    const t = setInterval(() => void send({ type: "heartbeat" }), HEARTBEAT_MS);
-    return () => clearInterval(t);
-  }, [pid, joinName, send]);
 
   if (status === "not-found") {
     return (

@@ -67,8 +67,18 @@ export interface PublicRoom {
   }[];
 }
 
+/**
+ * Presence. Polling is what keeps a player "here": a poll records the time in
+ * the room's `s:<pid>` field, but at most once per TOUCH_AFTER_MS so that most
+ * polls cost a single Redis read. Keep ONLINE_WINDOW_MS comfortably above
+ * TOUCH_AFTER_MS plus the slowest client poll interval (hidden tabs).
+ *
+ * Presence lives in its own field, not in the participant JSON, so a poll's
+ * write can never overwrite a vote cast at the same moment.
+ */
+const TOUCH_AFTER_MS = 20_000;
 /** A player who hasn't polled for this long is shown as away. */
-const ONLINE_WINDOW_MS = 30_000;
+const ONLINE_WINDOW_MS = 45_000;
 /** A player who hasn't polled for this long is dropped from the room. */
 const DROP_AFTER_MS = 10 * 60_000;
 
@@ -122,9 +132,15 @@ async function putParticipant(id: string, p: Participant) {
   await store.hset(roomKey(id), `p:${p.pid}`, JSON.stringify(p));
 }
 
-function isOnline(p: Participant | null, now: number) {
-  return p !== null && now - p.lastSeen < ONLINE_WINDOW_MS;
+const seenField = (pid: string) => `s:${pid}`;
+
+/** When a player was last seen: the newer of their last poll and last action. */
+function lastSeen(p: Participant, seen: string | null | undefined) {
+  return Math.max(p.lastSeen, Number(seen ?? 0));
 }
+
+const isOnline = (seenAt: number | null, now: number) =>
+  seenAt !== null && now - seenAt < ONLINE_WINDOW_MS;
 
 export async function getRoom(id: string, viewerPid?: string): Promise<PublicRoom | null> {
   const all = await store.hgetall(roomKey(id));
@@ -135,11 +151,21 @@ export async function getRoom(id: string, viewerPid?: string): Promise<PublicRoo
 
   const raw = Object.entries(all)
     .filter(([field]) => field.startsWith("p:"))
-    .map(([, value]) => JSON.parse(value) as Participant);
+    .map(([, value]) => {
+      const p = JSON.parse(value) as Participant;
+      return { ...p, seenAt: lastSeen(p, all[seenField(p.pid)]) };
+    });
   const host = raw.find((p) => p.pid === meta.hostPid) ?? null;
+  const viewer = raw.find((p) => p.pid === viewerPid) ?? null;
+
+  // Polling doubles as the viewer's heartbeat, written only occasionally
+  if (viewer && now - viewer.seenAt > TOUCH_AFTER_MS) {
+    await store.hset(roomKey(id), seenField(viewer.pid), String(now));
+    viewer.seenAt = now;
+  }
 
   const participants = raw
-    .filter((p) => now - p.lastSeen < DROP_AFTER_MS)
+    .filter((p) => now - p.seenAt < DROP_AFTER_MS)
     .sort((a, b) => a.joinedAt - b.joinedAt)
     .map((p) => {
       const currentVote = p.voteRound === meta.round ? p.vote : null;
@@ -148,14 +174,13 @@ export async function getRoom(id: string, viewerPid?: string): Promise<PublicRoo
         name: p.name,
         role: resolveRole(roles, p.role),
         spectator: p.spectator,
-        online: isOnline(p, now),
+        online: isOnline(p.seenAt, now),
         voted: currentVote !== null,
         // Votes stay secret until reveal, except your own
         vote: meta.revealed || p.pid === viewerPid ? currentVote : null,
       };
     });
 
-  const viewerInRoom = viewerPid !== undefined && raw.some((p) => p.pid === viewerPid);
 
   return {
     id,
@@ -166,8 +191,8 @@ export async function getRoom(id: string, viewerPid?: string): Promise<PublicRoo
     revealed: meta.revealed,
     roles,
     hostId: publicId(meta.hostPid),
-    me: viewerInRoom ? publicId(viewerPid) : null,
-    hostAway: !isOnline(host, now),
+    me: viewer ? publicId(viewer.pid) : null,
+    hostAway: !isOnline(host?.seenAt ?? null, now),
     kicked: viewerPid !== undefined && `k:${viewerPid}` in all,
     participants,
   };
@@ -225,9 +250,10 @@ export async function applyAction(id: string, action: Action): Promise<void> {
       return;
     }
     case "heartbeat": {
+      // Kept for older clients; polling now does this
       const p = await getParticipant(id, action.pid);
       if (!p) throw new RoomError("Not in room", 409);
-      await putParticipant(id, { ...p, lastSeen: now });
+      await store.hset(roomKey(id), seenField(action.pid), String(now));
       return;
     }
     case "vote": {
@@ -252,7 +278,8 @@ export async function applyAction(id: string, action: Action): Promise<void> {
     case "claim-host": {
       // Only possible when the host has gone away, so nobody is left stuck
       const host = await getParticipant(id, meta.hostPid);
-      if (isOnline(host, now)) throw new RoomError("The host is still here", 409);
+      const hostSeen = host ? lastSeen(host, await store.hget(roomKey(id), seenField(meta.hostPid))) : null;
+      if (isOnline(hostSeen, now)) throw new RoomError("The host is still here", 409);
       const p = await getParticipant(id, action.pid);
       if (!p) throw new RoomError("Not in room", 409);
       await putMeta(id, { ...meta, hostPid: action.pid });
@@ -269,6 +296,7 @@ export async function applyAction(id: string, action: Action): Promise<void> {
       const targetPid = field.slice(2);
       if (targetPid === meta.hostPid) throw new RoomError("You can't remove yourself");
       await store.hdel(roomKey(id), field);
+      await store.hdel(roomKey(id), seenField(targetPid));
       // Leave a notice so their browser shows "you were removed" instead of
       // silently rejoining. They can still rejoin by choice.
       await store.hset(roomKey(id), `k:${targetPid}`, String(Date.now()));
@@ -299,6 +327,7 @@ export async function applyAction(id: string, action: Action): Promise<void> {
       return;
     case "leave":
       await store.hdel(roomKey(id), `p:${action.pid}`);
+      await store.hdel(roomKey(id), seenField(action.pid));
       return;
   }
 }
