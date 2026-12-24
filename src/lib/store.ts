@@ -2,28 +2,24 @@ import "server-only";
 import { Redis } from "@upstash/redis";
 
 /**
- * Room storage.
+ * Key/value storage for rooms: a small hash-store interface backed by Upstash
+ * Redis when credentials are present (Vercel Marketplace sets KV_REST_API_* or
+ * UPSTASH_REDIS_REST_*), otherwise by an in-memory store that only works in a
+ * single server process (fine for `npm run dev`, not for Vercel).
  *
- * Each room is a Redis hash at `room:<id>`:
- *   - field `meta`      -> JSON RoomMeta
- *   - field `p:<pid>`   -> JSON Participant
- *
- * Every participant writes only their own field, so concurrent votes never
- * clobber each other. Resetting a round bumps `meta.round`; votes cast in an
- * older round are simply ignored, so reset doesn't need to touch every player.
- *
- * Uses Upstash Redis when credentials are present (Vercel Marketplace sets
- * KV_REST_API_* or UPSTASH_REDIS_REST_*), otherwise an in-memory store that
- * only works on a single server process (fine for `npm run dev`).
+ * The layout of a room's hash is described in room.ts.
  */
 
-export const ROOM_TTL_SECONDS = 60 * 60 * 24; // rooms expire a day after last activity
+/** Rooms expire a day after the last join or change to the round, story or roles. */
+export const ROOM_TTL_SECONDS = 60 * 60 * 24;
 
 interface HashStore {
   hgetall(key: string): Promise<Record<string, string> | null>;
   hget(key: string, field: string): Promise<string | null>;
   hset(key: string, field: string, value: string): Promise<void>;
-  hdel(key: string, field: string): Promise<void>;
+  /** Sets the field only if it doesn't exist yet; returns whether it was set. */
+  hsetnx(key: string, field: string, value: string): Promise<boolean>;
+  hdel(key: string, ...fields: string[]): Promise<void>;
   expire(key: string, seconds: number): Promise<void>;
 }
 
@@ -46,8 +42,11 @@ class RedisStore implements HashStore {
   async hset(key: string, field: string, value: string) {
     await this.redis.hset(key, { [field]: value });
   }
-  async hdel(key: string, field: string) {
-    await this.redis.hdel(key, field);
+  async hsetnx(key: string, field: string, value: string) {
+    return (await this.redis.hsetnx(key, field, value)) === 1;
+  }
+  async hdel(key: string, ...fields: string[]) {
+    if (fields.length > 0) await this.redis.hdel(key, ...fields);
   }
   async expire(key: string, seconds: number) {
     await this.redis.expire(key, seconds);
@@ -79,8 +78,14 @@ class MemoryStore implements HashStore {
     }
     entry.fields.set(field, value);
   }
-  async hdel(key: string, field: string) {
-    this.live(key)?.fields.delete(field);
+  async hsetnx(key: string, field: string, value: string) {
+    if (this.live(key)?.fields.has(field)) return false;
+    await this.hset(key, field, value);
+    return true;
+  }
+  async hdel(key: string, ...fields: string[]) {
+    const entry = this.live(key);
+    for (const field of fields) entry?.fields.delete(field);
   }
   async expire(key: string, seconds: number) {
     const entry = this.live(key);
@@ -106,5 +111,5 @@ function createStore(): HashStore {
 const globalForStore = globalThis as unknown as { __pokerStore?: HashStore };
 export const store: HashStore = (globalForStore.__pokerStore ??= createStore());
 
-// Every key is namespaced, so this database can be shared with other apps
+/** Every key is namespaced, so the database can be shared with other apps. */
 export const roomKey = (id: string) => `planning-poker:room:${id}`;
