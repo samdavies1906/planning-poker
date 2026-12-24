@@ -71,6 +71,9 @@ Tabs left open with nothing happening pause themselves, after 10 minutes in the 
 
 ## How it works
 
+For a guided tour, with a request-flow diagram and every file explained, open
+[docs/architecture.html](docs/architecture.html) in a browser.
+
 Next.js (App Router) with two route handlers, `/api/rooms` and `/api/rooms/[id]`. State lives
 in Redis through Upstash's REST client, so it works on Vercel's serverless functions. With no
 Redis credentials set, the app falls back to an in-memory store. That's fine for `npm run dev`,
@@ -112,7 +115,9 @@ src/
     store.ts               Redis store, plus an in-memory fallback
     themes.ts              Theme list, and the script that applies one before first paint
     decks.ts, roles.ts, limits.ts, identity.ts
-docs/screenshots/          Images used in this README
+docs/
+  architecture.html        Guided tour of the code (open in a browser)
+  screenshots/             Images used in this README
 ```
 
 ## Run locally
