@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Back card, fanned left -->
+  <rect x="9" y="10" width="30" height="44" rx="5" transform="rotate(-14 24 32)" fill="#4f46e5"/>
+  <!-- Front card -->
+  <rect x="25" y="8" width="30" height="44" rx="5" transform="rotate(10 40 30)" fill="#ffffff" stroke="#4f46e5" stroke-width="4"/>
+  <text x="40" y="40" transform="rotate(10 40 30)" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="700" fill="#4f46e5">5</text>
+</svg>
