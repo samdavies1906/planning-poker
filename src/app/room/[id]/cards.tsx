@@ -21,16 +21,7 @@ export function PlayerCard({
   const faceUp = revealed && player.vote !== null;
   return (
     <div className="group relative flex w-20 flex-col items-center gap-1.5">
-      {onKick && (
-        <button
-          onClick={onKick}
-          aria-label={`Remove ${player.name}`}
-          title={`Remove ${player.name}`}
-          className="absolute -top-2 -right-2 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-zinc-300 bg-white text-sm text-zinc-500 shadow-sm transition hover:border-red-400 hover:text-red-500 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100 dark:border-zinc-700 dark:bg-zinc-900"
-        >
-          ×
-        </button>
-      )}
+      {onKick && <KickButton name={player.name} onKick={onKick} />}
       <div
         className={[
           "flex h-28 w-20 items-center justify-center rounded-xl border-2 text-2xl font-bold transition-all duration-300",
@@ -53,6 +44,69 @@ export function PlayerCard({
       </span>
       <RoleBadge roles={roles} role={player.role} />
     </div>
+  );
+}
+
+/** A spectator: a little ghost floating beside the table. */
+export function SpectatorGhost({
+  player,
+  index,
+  isMe,
+  isHost,
+  onKick,
+}: {
+  player: Participant;
+  index: number;
+  isMe: boolean;
+  isHost: boolean;
+  onKick?: () => void;
+}) {
+  return (
+    <div className="group relative flex w-16 flex-col items-center gap-1">
+      {onKick && <KickButton name={player.name} onKick={onKick} />}
+      <svg
+        viewBox="0 0 40 46"
+        aria-hidden
+        className={`h-11 w-10 animate-ghost-float drop-shadow-sm motion-reduce:animate-none ${
+          player.online ? "" : "opacity-40"
+        }`}
+        // Stagger the ghosts so they don't bob in unison
+        style={{ animationDelay: `${(index * -0.7) % 3.4}s` }}
+      >
+        <path
+          d="M20 2C10.6 2 4 9.2 4 18.5V44l5.3-4.2 5.4 4.2 5.3-4.2 5.3 4.2 5.4-4.2L36 44V18.5C36 9.2 29.4 2 20 2Z"
+          className="fill-white stroke-zinc-300 dark:fill-zinc-200 dark:stroke-zinc-400"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+        <ellipse cx="14.5" cy="19" rx="2.6" ry="3.4" className="fill-zinc-800" />
+        <ellipse cx="25.5" cy="19" rx="2.6" ry="3.4" className="fill-zinc-800" />
+        <ellipse cx="20" cy="27" rx="2.2" ry="1.6" className="fill-zinc-800/70" />
+      </svg>
+      <span
+        className={`max-w-full truncate text-xs ${isMe ? "font-semibold" : ""} ${
+          player.online ? "text-zinc-500" : "text-zinc-400"
+        }`}
+        title={`${player.name} (spectating)${isHost ? ", host" : ""}${player.online ? "" : ", away"}`}
+      >
+        {isHost && "👑 "}
+        {player.name}
+      </span>
+    </div>
+  );
+}
+
+/** The host's × for removing a player; shown on hover (always on touch screens). */
+function KickButton({ name, onKick }: { name: string; onKick: () => void }) {
+  return (
+    <button
+      onClick={onKick}
+      aria-label={`Remove ${name}`}
+      title={`Remove ${name}`}
+      className="absolute -top-2 -right-2 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-zinc-300 bg-white text-sm text-zinc-500 shadow-sm transition hover:border-red-400 hover:text-red-500 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100 dark:border-zinc-700 dark:bg-zinc-900"
+    >
+      ×
+    </button>
   );
 }
 

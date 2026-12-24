@@ -10,7 +10,7 @@ import {
   MAX_STORY_LENGTH,
 } from "./limits";
 import { DEFAULT_ROLES, type Role, type RoleId, roleIdFor } from "./roles";
-import { ROOM_TTL_SECONDS, roomKey, store } from "./store";
+import { ROOM_LIFETIME_SECONDS, roomKey, store } from "./store";
 
 /*
  * A room is one Redis hash. Its fields:
@@ -26,6 +26,10 @@ import { ROOM_TTL_SECONDS, roomKey, store } from "./store";
  *
  * Resetting a round bumps meta.round; votes cast in an older round are simply
  * ignored, so a reset doesn't need to touch every player.
+ *
+ * The hash expires ROOM_LIFETIME_SECONDS after the room was created. Activity
+ * never extends that: writes only re-apply the original deadline (see
+ * keepDeadline), and reads also treat an overdue room as gone.
  */
 const FIELD = {
   meta: "meta",
@@ -58,6 +62,8 @@ interface RoomMeta {
   revealed: boolean;
   /** Secret player id of the host (the room's creator). Never sent to clients. */
   hostPid: string;
+  /** When the room was created (ms). Missing in rooms made before rooms closed after 6 hours. */
+  createdAt?: number;
   /** Unset until the host first edits roles; see rolesOf. */
   roles?: Role[];
   /** Rooms created before the story got its own field kept it here. */
@@ -85,6 +91,8 @@ export interface PublicRoom {
   round: number;
   revealed: boolean;
   roles: Role[];
+  /** When the room closes (ms since the epoch). */
+  closesAt: number;
   /** Public id of the host. */
   hostId: string;
   /** Public id of the player making the request, if they are in the room. */
@@ -126,6 +134,31 @@ function resolveRole(roles: Role[], role: RoleId | undefined): RoleId {
 
 type Hash = Record<string, string>;
 
+const LIFETIME_MS = ROOM_LIFETIME_SECONDS * 1000;
+const closesAt = (meta: RoomMeta) => (meta.createdAt ?? Date.now()) + LIFETIME_MS;
+
+/**
+ * Re-applies the room's original expiry. HSET doesn't touch a key's expiry, so
+ * this only matters if the room expired between an action's read and write,
+ * which would otherwise leave a stray key with no expiry at all.
+ */
+async function keepDeadline(key: string, meta: RoomMeta) {
+  await store.expire(key, Math.max(1, Math.ceil((closesAt(meta) - Date.now()) / 1000)));
+}
+
+/** The room's meta, or null if the room doesn't exist or has closed. */
+async function openMeta(key: string, all: Hash | null): Promise<RoomMeta | null> {
+  if (!all?.meta) return null;
+  const meta = JSON.parse(all.meta) as RoomMeta;
+  if (meta.createdAt === undefined) {
+    // A room from before rooms closed after 6 hours: start its clock now
+    meta.createdAt = Date.now();
+    await store.hset(key, FIELD.meta, JSON.stringify(meta));
+    await keepDeadline(key, meta);
+  }
+  return Date.now() < closesAt(meta) ? meta : null;
+}
+
 /** Every player in the room's hash, with when they were last seen. */
 function playersIn(all: Hash) {
   return Object.entries(all)
@@ -148,13 +181,13 @@ function staleFields(all: Hash, players: ReturnType<typeof playersIn>, now: numb
 }
 
 export async function createRoom(deck: DeckId, hostPid: string): Promise<string> {
-  const meta: RoomMeta = { deck, round: 1, revealed: false, hostPid };
+  const meta: RoomMeta = { deck, round: 1, revealed: false, hostPid, createdAt: Date.now() };
   // HSETNX so that the (very unlikely) reuse of a live room's code can't
   // overwrite that room
   for (let attempt = 0; attempt < 3; attempt++) {
     const id = newRoomId();
     if (await store.hsetnx(roomKey(id), FIELD.meta, JSON.stringify(meta))) {
-      await store.expire(roomKey(id), ROOM_TTL_SECONDS);
+      await store.expire(roomKey(id), ROOM_LIFETIME_SECONDS);
       return id;
     }
   }
@@ -164,8 +197,8 @@ export async function createRoom(deck: DeckId, hostPid: string): Promise<string>
 export async function getRoom(id: string, viewerPid?: string): Promise<PublicRoom | null> {
   const key = roomKey(id);
   const all = await store.hgetall(key);
-  if (!all?.meta) return null;
-  const meta = JSON.parse(all.meta) as RoomMeta;
+  const meta = await openMeta(key, all);
+  if (!all || !meta) return null;
   const roles = rolesOf(meta);
   const now = Date.now();
 
@@ -204,6 +237,7 @@ export async function getRoom(id: string, viewerPid?: string): Promise<PublicRoo
     round: meta.round,
     revealed: meta.revealed,
     roles,
+    closesAt: closesAt(meta),
     hostId: publicId(meta.hostPid),
     me: viewer ? publicId(viewer.pid) : null,
     kicked: viewerPid !== undefined && FIELD.kicked(viewerPid) in all,
@@ -237,8 +271,8 @@ export async function applyAction(id: string, action: Action): Promise<void> {
   const key = roomKey(id);
   // One read gives everything an action needs
   const all = await store.hgetall(key);
-  if (!all?.meta) throw new RoomError("Room not found", 404);
-  const meta = JSON.parse(all.meta) as RoomMeta;
+  const meta = await openMeta(key, all);
+  if (!all || !meta) throw new RoomError("Room not found", 404);
   const mine = all[FIELD.player(action.pid)];
   const participant = mine ? (JSON.parse(mine) as Participant) : null;
   const now = Date.now();
@@ -252,7 +286,7 @@ export async function applyAction(id: string, action: Action): Promise<void> {
   };
   const putMeta = async (changes: Partial<RoomMeta>) => {
     await store.hset(key, FIELD.meta, JSON.stringify({ ...meta, ...changes }));
-    await store.expire(key, ROOM_TTL_SECONDS);
+    await keepDeadline(key, meta);
   };
 
   switch (action.type) {
@@ -278,7 +312,7 @@ export async function applyAction(id: string, action: Action): Promise<void> {
       await store.hset(key, FIELD.player(action.pid), JSON.stringify(updated));
       // Joining again after a kick is fine; clear the "you were removed" notice
       if (FIELD.kicked(action.pid) in all) await store.hdel(key, FIELD.kicked(action.pid));
-      await store.expire(key, ROOM_TTL_SECONDS);
+      await keepDeadline(key, meta);
       return;
     }
     case "vote": {
@@ -331,7 +365,7 @@ export async function applyAction(id: string, action: Action): Promise<void> {
     case "story":
       requireParticipant();
       await store.hset(key, FIELD.story, cleanText(action.story, MAX_STORY_LENGTH));
-      await store.expire(key, ROOM_TTL_SECONDS);
+      await keepDeadline(key, meta);
       return;
     case "leave":
       await store.hdel(key, FIELD.player(action.pid), FIELD.seen(action.pid));

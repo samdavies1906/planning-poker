@@ -6,6 +6,7 @@ import { RolePicker } from "./roles-ui";
 
 export function Header(props: {
   roomId: string;
+  closesAt: number;
   name: string;
   roles: Role[];
   role: RoleId;
@@ -41,6 +42,10 @@ export function Header(props: {
         >
           {copied ? "Copied!" : "Copy invite link"}
         </button>
+        <span className="text-sm text-zinc-500" title="Rooms close 6 hours after they're created">
+          Closes at{" "}
+          {new Date(props.closesAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+        </span>
       </div>
       <div className="flex flex-wrap items-center gap-3 text-sm text-zinc-500">
         {editingName === null ? (

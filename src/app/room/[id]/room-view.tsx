@@ -6,7 +6,7 @@ import { useState, useSyncExternalStore } from "react";
 import { getPlayerId, getSavedName, getSavedRole, saveIdentity } from "@/lib/identity";
 import { MAX_NAME_LENGTH } from "@/lib/limits";
 import { DEFAULT_ROLES, type Role, type RoleId } from "@/lib/roles";
-import { Hand, PlayerCard } from "./cards";
+import { Hand, PlayerCard, SpectatorGhost } from "./cards";
 import { Header, StoryInput } from "./header";
 import { Results } from "./results";
 import { RolePicker, RolesEditor } from "./roles-ui";
@@ -40,7 +40,8 @@ export default function RoomView() {
   if (status === "not-found") {
     return (
       <CenteredMessage title="Room not found">
-        This room doesn&apos;t exist or has expired.{" "}
+        This room doesn&apos;t exist or has closed. Rooms close 6 hours after they&apos;re
+        created.{" "}
         <Link href="/" className="text-indigo-600 underline">
           Start a new one
         </Link>
@@ -103,6 +104,7 @@ export default function RoomView() {
 
       <Header
         roomId={room.id}
+        closesAt={room.closesAt}
         name={joinedAs.name}
         roles={room.roles}
         // The server's view wins: it falls back if our role was removed
@@ -165,25 +167,21 @@ export default function RoomView() {
         {room.revealed && <Results voters={voters} roles={room.roles} />}
 
         {spectators.length > 0 && (
-          <p className="text-sm text-zinc-500">
-            Watching:{" "}
-            {spectators.map((p, i) => (
-              <span key={p.id}>
-                {i > 0 && ", "}
-                {p.name}
-                {isHost && p.id !== room.me && (
-                  <button
-                    onClick={() => kick(p)}
-                    aria-label={`Remove ${p.name}`}
-                    title={`Remove ${p.name}`}
-                    className="ml-1 text-zinc-400 hover:text-red-500"
-                  >
-                    ×
-                  </button>
-                )}
-              </span>
-            ))}
-          </p>
+          <div className="flex flex-col items-center gap-2">
+            <p className="text-xs font-medium tracking-wide text-zinc-400 uppercase">Watching</p>
+            <div className="flex flex-wrap justify-center gap-5">
+              {spectators.map((p, i) => (
+                <SpectatorGhost
+                  key={p.id}
+                  player={p}
+                  index={i}
+                  isMe={p.id === room.me}
+                  isHost={p.id === room.hostId}
+                  onKick={isHost && p.id !== room.me ? () => kick(p) : undefined}
+                />
+              ))}
+            </div>
+          </div>
         )}
       </section>
 

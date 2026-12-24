@@ -10,8 +10,8 @@ import { Redis } from "@upstash/redis";
  * The layout of a room's hash is described in room.ts.
  */
 
-/** Rooms expire a day after the last join or change to the round, story or roles. */
-export const ROOM_TTL_SECONDS = 60 * 60 * 24;
+/** Rooms close for good this long after they're created, however active they are. */
+export const ROOM_LIFETIME_SECONDS = 6 * 60 * 60;
 
 interface HashStore {
   hgetall(key: string): Promise<Record<string, string> | null>;
@@ -73,7 +73,7 @@ class MemoryStore implements HashStore {
   async hset(key: string, field: string, value: string) {
     let entry = this.live(key);
     if (!entry) {
-      entry = { fields: new Map(), expiresAt: Date.now() + ROOM_TTL_SECONDS * 1000 };
+      entry = { fields: new Map(), expiresAt: Date.now() + ROOM_LIFETIME_SECONDS * 1000 };
       this.data.set(key, entry);
     }
     entry.fields.set(field, value);

@@ -9,6 +9,18 @@
 
 @theme inline {
   --font-sans: var(--font-geist-sans);
+  --animate-ghost-float: ghost-float 3.4s ease-in-out infinite;
+
+  /* Spectators drift gently up and down */
+  @keyframes ghost-float {
+    0%,
+    100% {
+      transform: translateY(0) rotate(-4deg);
+    }
+    50% {
+      transform: translateY(-7px) rotate(4deg);
+    }
+  }
 }
 
 @media (prefers-color-scheme: dark) {
