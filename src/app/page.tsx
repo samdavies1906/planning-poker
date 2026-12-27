@@ -1,127 +1,118 @@
-"use client";
+import { DECKS } from "@/lib/decks";
+import { MAX_PLAYERS, MAX_ROLES } from "@/lib/limits";
+import { REPO_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
+import { HomeStart } from "./home-start";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { DECKS, type DeckId } from "@/lib/decks";
-import { getPlayerId } from "@/lib/identity";
-import { SettingsButton } from "./settings";
+// Structured data so search engines know this page is a free web app
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  name: SITE_NAME,
+  alternateName: ["Scrum Poker", "Planning Poker with Roles", "Pointing Poker"],
+  url: SITE_URL,
+  description: SITE_DESCRIPTION,
+  applicationCategory: "BusinessApplication",
+  operatingSystem: "Any (runs in the browser)",
+  isAccessibleForFree: true,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  featureList: [
+    "Planning poker with roles and results per role",
+    "Fibonacci, modified Fibonacci, T-shirt and powers of 2 decks",
+    "Hidden votes until the host reveals",
+    "Spectators",
+    "No sign-up",
+  ],
+  codeRepository: REPO_URL,
+};
+
+const FEATURES = [
+  {
+    title: "Planning poker with roles",
+    body: `Each player picks a role, such as Dev or QA. The host can add up to ${MAX_ROLES} roles of their own, like Design or Data.`,
+  },
+  {
+    title: "Results by role",
+    body: "When the cards are revealed you see each role's average and spread, plus a total, so Dev and QA effort never get mixed into one number.",
+  },
+  {
+    title: "Free, with no sign-up",
+    body: `No accounts and no ads. Up to ${MAX_PLAYERS} people per room. Create a room, share the link and start estimating.`,
+  },
+  {
+    title: "The decks teams use",
+    body: `${Object.values(DECKS)
+      .map((d) => d.label)
+      .join(", ")}.`,
+  },
+  {
+    title: "Hidden votes, fair reveals",
+    body: "Everyone sees who has voted but not what they picked until the host reveals, so nobody anchors on the first number.",
+  },
+  {
+    title: "Spectators welcome",
+    body: "Product owners and stakeholders can watch the session without voting.",
+  },
+];
+
+const FAQ = [
+  {
+    q: "What is planning poker?",
+    a: "Planning poker, also called scrum poker or pointing poker, is an agile estimation technique. Each team member privately picks a card for how big a user story is, usually in story points, then everyone reveals at once and talks through any differences.",
+  },
+  {
+    q: "Is this planning poker tool free?",
+    a: "Yes. It's completely free, with no sign-up, no ads and no paid tier. The code is public on GitHub.",
+  },
+  {
+    q: "What does planning poker with roles mean?",
+    a: "Each player votes as a role, such as developer or tester. Results are averaged per role, so you can see how much work each discipline expects, then add them up for the story's total.",
+  },
+  {
+    q: "Do I need an account to join?",
+    a: "No. Share the room link or code and people join by typing a name. Rooms close automatically after 6 hours.",
+  },
+];
 
 export default function Home() {
-  const router = useRouter();
-  const [deck, setDeck] = useState<DeckId>("fibonacci");
-  const [code, setCode] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function create() {
-    setCreating(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/rooms", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ deck, pid: getPlayerId() }),
-      });
-      if (!res.ok) throw new Error();
-      const { id } = (await res.json()) as { id: string };
-      router.push(`/room/${id}`);
-    } catch {
-      setError("Couldn't create a room. Please try again.");
-      setCreating(false);
-    }
-  }
-
-  function join(e: React.FormEvent) {
-    e.preventDefault();
-    // Accept either a bare code or a pasted room link
-    const id = code.trim().split("/").filter(Boolean).pop()?.toLowerCase();
-    if (id) router.push(`/room/${id}`);
-  }
-
   return (
-    <main className="relative flex flex-1 items-center justify-center px-4 py-16">
-      <div className="absolute top-4 right-4 flex gap-2">
-        <a
-          href="https://github.com/samdavies1906/planning-poker"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Source code on GitHub"
-          title="Source code on GitHub"
-          className="flex h-8 w-8 items-center justify-center rounded-md border border-zinc-300 text-zinc-600 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-        >
-          <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden>
-            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
-          </svg>
-        </a>
-        <SettingsButton />
-      </div>
-      <div className="w-full max-w-md">
-        <div className="mb-10 text-center">
-          <div className="mb-4 flex justify-center gap-1" aria-hidden>
-            {["3", "5", "8"].map((c, i) => (
-              <span
-                key={c}
-                data-ui="mini-card"
-                className="flex h-14 w-10 items-center justify-center rounded-lg border-2 border-indigo-500 bg-white text-lg font-bold text-indigo-600 shadow-sm dark:bg-zinc-900"
-                style={{ transform: `rotate(${(i - 1) * 10}deg) translateY(${i === 1 ? -4 : 0}px)` }}
-              >
-                {c}
-              </span>
-            ))}
-          </div>
-          <h1 data-ui="title" className="text-3xl font-bold tracking-tight">Planning Poker</h1>
-          <p className="mt-2 text-zinc-500">Estimate together. No sign-up needed.</p>
-        </div>
+    <main className="flex flex-1 flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
+      <HomeStart />
 
-        <section data-ui="panel" className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-          <h2 className="mb-4 font-semibold">Start a new room</h2>
-          <label className="mb-1 block text-sm text-zinc-500" htmlFor="deck">
-            Card deck
-          </label>
-          <select
-            id="deck"
-            value={deck}
-            onChange={(e) => setDeck(e.target.value as DeckId)}
-            className="mb-2 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
-          >
-            {Object.entries(DECKS).map(([id, d]) => (
-              <option key={id} value={id}>
-                {d.label}
-              </option>
-            ))}
-          </select>
-          <p className="mb-4 truncate text-xs text-zinc-400">{DECKS[deck].cards.join(" · ")}</p>
-          <button
-            onClick={create}
-            data-ui="primary"
-            disabled={creating}
-            className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 font-medium text-white transition hover:bg-indigo-500 disabled:opacity-60"
-          >
-            {creating ? "Creating…" : "Create room"}
-          </button>
-          {error && <p className="mt-3 text-sm text-red-500">{error}</p>}
-        </section>
+      <section aria-labelledby="about" className="mx-auto w-full max-w-3xl px-4 pb-16">
+        <h2 id="about" data-ui="title" className="mb-2 text-center text-2xl font-bold tracking-tight">
+          Free planning poker with roles
+        </h2>
+        <p className="mx-auto mb-8 max-w-xl text-center text-zinc-500">
+          An online planning poker (scrum poker) tool for remote and in-person agile teams. Estimate
+          story points together in real time, with separate results for each role.
+        </p>
+        <ul className="grid gap-4 sm:grid-cols-2">
+          {FEATURES.map((f) => (
+            <li
+              key={f.title}
+              data-ui="panel"
+              className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
+            >
+              <h3 className="mb-1 font-semibold">{f.title}</h3>
+              <p className="text-sm text-zinc-500">{f.body}</p>
+            </li>
+          ))}
+        </ul>
 
-        <form
-          onSubmit={join}
-          data-ui="panel"
-          className="mt-4 flex gap-2 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
-        >
-          <input
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            placeholder="Room code or link"
-            aria-label="Room code or link"
-            className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
-          />
-          <button
-            type="submit"
-            className="rounded-lg border border-zinc-300 px-4 py-2 font-medium transition hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-          >
-            Join
-          </button>
-        </form>
-      </div>
+        <h2 className="mt-12 mb-4 text-center text-xl font-bold tracking-tight">Questions</h2>
+        <dl className="space-y-4">
+          {FAQ.map((f) => (
+            <div key={f.q}>
+              <dt className="font-semibold">{f.q}</dt>
+              <dd className="mt-1 text-sm text-zinc-500">{f.a}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
     </main>
   );
 }
