@@ -1,10 +1,35 @@
 @import "tailwindcss";
 
+/*
+ * Dark mode follows the system, unless <html data-scheme="light|dark"> forces one. Only the
+ * dev theme switcher sets data-scheme; the live site always follows the system.
+ */
+@custom-variant dark {
+  &:where([data-scheme="dark"], [data-scheme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:not([data-scheme="light"]):not([data-scheme="light"] *)) {
+      @slot;
+    }
+  }
+}
+
 :root {
   /* Let native controls (select menus, checkboxes) follow light/dark mode */
   color-scheme: light dark;
   --background: #ffffff;
   --foreground: #171717;
+}
+
+:root[data-scheme="light"] {
+  color-scheme: light;
+}
+
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+  --background: #0a0a0a;
+  --foreground: #ededed;
 }
 
 @theme inline {
@@ -24,7 +49,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-scheme="light"]) {
     --background: #0a0a0a;
     --foreground: #ededed;
   }

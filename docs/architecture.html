@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planning Poker code tour</title>
+<!-- How the code fits together. Open this file in a browser. Update it when files are added, moved or renamed. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700;800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0a0a);--ink:light-dark(#18181b,#ededed);--mute:light-dark(#52525b,#a1a1aa);--line:light-dark(#e4e4e7,#27272a);--panel:light-dark(#f4f4f5,#18181b);--acc:light-dark(#4f46e5,#818cf8);--hero:light-dark(#3730a3,#1e1b4b);--srv:light-dark(#4f46e5,#818cf8);--cli:light-dark(#0369a1,#38bdf8);--both:light-dark(#047857,#34d399);--bld:light-dark(#71717a,#a1a1aa)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16.5px/1.6 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere;font:0.9em "Geist Mono",ui-monospace,monospace}
+html{scroll-padding-top:72px}
+h1,h2,h3{line-height:1.05;margin:0}
+h1{font-size:clamp(32px,4.6vw,52px);font-weight:800;letter-spacing:-0.02em}
+h2{font-size:clamp(26px,3.2vw,38px);font-weight:800;letter-spacing:-0.015em;margin-bottom:12px}
+h3{font-size:20px;font-weight:700;margin:36px 0 6px}
+p{max-width:68ch}
+a{color:var(--acc)}
+
+/* hero */
+.hero{background:var(--hero);color:#fff}
+.hero p{color:#e0e7ff}
+.hero .lede{font-size:18px;margin:14px 0 0}
+.stage{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:28px;align-items:start}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
+.dia{overflow-x:auto}
+.dia svg{display:block;width:100%;min-width:640px;height:auto;color:#fff;font-family:Geist,system-ui,sans-serif}
+.flows{display:flex;flex-wrap:wrap;gap:8px}
+.flows button{font:500 15px Geist,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:2px solid #a5b4fc;background:transparent;color:#fff;cursor:pointer}
+.flows button[aria-pressed=true]{background:#fff;color:#3730a3;border-color:#fff}
+.flows button:focus-visible{outline:3px solid #fde68a;outline-offset:2px}
+.steps{margin:18px 0 0;padding-left:22px}
+.steps li{margin-bottom:10px;color:#e0e7ff}
+.steps li::marker{color:#fff;font-weight:700}
+.steps code{color:#fff}
+.flowtitle{font-weight:700;font-size:19px;margin:20px 0 0;color:#fff}
+
+/* svg states */
+.n rect{fill:none;stroke:currentColor;stroke-width:1.5;opacity:.55}
+.n text{fill:currentColor;font-size:13px;opacity:.7}
+.n .sub{font-size:11px}
+.a{stroke:currentColor;stroke-width:1.6;fill:none;opacity:.3}
+.al{fill:currentColor;font-size:12px;opacity:.45}
+.n.on rect{fill:#fff;stroke:#fff;opacity:1}
+.n.on text{fill:#3730a3;opacity:1;font-weight:600}
+.a.on{stroke:#fff;stroke-width:2.6;opacity:1}
+.al.on{opacity:1;font-weight:600}
+.lane{fill:none;stroke:#a5b4fc;stroke-dasharray:5 5;opacity:.6}
+.lanet{fill:#c7d2fe;font-size:13px;font-weight:700}
+@media(prefers-reduced-motion:no-preference){.n rect,.n text,.a,.al{transition:all .25s}}
+
+/* nav */
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg);white-space:nowrap}
+nav.scroll a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;color:var(--ink);font-weight:500}
+nav.scroll a:hover{background:var(--panel)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2}}
+
+/* concepts */
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 40px}
+.route{display:grid;grid-template-columns:minmax(0,1.2fr) 28px minmax(0,1fr);align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.route .arr{color:var(--acc);font-weight:700;text-align:center}
+.route .u{font-weight:600}
+.route small{display:block;color:var(--mute);font-size:14px}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin-top:20px}
+.side{border-radius:14px;padding:20px;background:var(--panel)}
+.side h3{margin-top:0}
+.side.s{border-top:4px solid var(--srv)}
+.side.c{border-top:4px solid var(--cli)}
+
+/* file list */
+.files{list-style:none;margin:0;padding:0}
+.files li{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:6px 24px;padding:16px 0;border-bottom:1px solid var(--line)}
+@media(max-width:640px){.files li{grid-template-columns:minmax(0,1fr)}}
+.fn code{font-size:15px;font-weight:500;color:var(--ink)}
+.tag{display:inline-block;margin-top:6px;font-size:13px;font-weight:600;padding:1px 9px;border-radius:99px;border:1.5px solid currentColor}
+.tag.s{color:var(--srv)}.tag.c{color:var(--cli)}.tag.b{color:var(--both)}.tag.x{color:var(--bld)}
+.files p{margin:0}
+.files p+p{margin-top:8px}
+.why{color:var(--mute)}
+.why b{color:var(--ink);font-weight:600}
+.key{display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0 4px;color:var(--mute);font-size:15px}
+.sum{background:var(--acc);color:#fff}
+.sum p{color:#fff;font-size:19px;margin:0}
+.sum h2{color:#fff}
+</style>
+</head>
+<body>
+
+<header class="hero band">
+ <div class="wrap">
+  <h1>How your planning poker app works</h1>
+  <p class="lede">A Next.js app is one project that holds both halves of a web app: the pages that run in the browser and the server code behind them. Pick something a user does to follow its path through the code.</p>
+
+  <div class="stage">
+   <figure class="dia" style="margin:0">
+    <svg viewBox="0 0 960 420" role="img" aria-label="Request flow: the browser talks only to Next.js pages and API routes on Vercel; the API routes call lib/room.ts, which uses lib/store.ts to read and write one Redis hash per room.">
+     <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+     </defs>
+
+     <rect class="lane" x="10" y="14" width="260" height="396" rx="14"/>
+     <text class="lanet" x="26" y="40">Browser</text>
+     <rect class="lane" x="388" y="14" width="352" height="396" rx="14"/>
+     <text class="lanet" x="404" y="40">Server (Vercel functions)</text>
+     <rect class="lane" x="770" y="14" width="180" height="396" rx="14"/>
+     <text class="lanet" x="786" y="40">Upstash Redis</text>
+
+     <!-- browser nodes -->
+     <g class="n" id="b-home"><rect x="30" y="56" width="220" height="48" rx="10"/><text x="46" y="78">app/page.tsx</text><text class="sub" x="46" y="95">home: create or join</text></g>
+     <g class="n" id="b-room"><rect x="30" y="190" width="220" height="60" rx="10"/><text x="46" y="212">room-view.tsx</text><text class="sub" x="46" y="232">+ use-room.ts (polls)</text></g>
+     <g class="n" id="b-ls"><rect x="30" y="330" width="220" height="48" rx="10"/><text x="46" y="352">localStorage</text><text class="sub" x="46" y="369">player id, name, role</text></g>
+
+     <!-- server nodes -->
+     <g class="n" id="s-render"><rect x="408" y="118" width="312" height="44" rx="10"/><text x="424" y="138">layout.tsx + room/[id]/page.tsx</text><text class="sub" x="424" y="154">renders the HTML shell</text></g>
+     <g class="n" id="s-create"><rect x="408" y="60" width="312" height="40" rx="10"/><text x="424" y="85">api/rooms/route.ts</text></g>
+     <g class="n" id="s-rr"><rect x="408" y="190" width="312" height="60" rx="10"/><text x="424" y="212">api/rooms/[id]/route.ts</text><text class="sub" x="424" y="232">GET = poll · POST = action</text></g>
+     <g class="n" id="s-lib"><rect x="408" y="268" width="312" height="44" rx="10"/><text x="424" y="288">lib/room.ts</text><text class="sub" x="424" y="304">game rules · server-only</text></g>
+     <g class="n" id="s-store"><rect x="408" y="332" width="312" height="48" rx="10"/><text x="424" y="354">lib/store.ts</text><text class="sub" x="424" y="371">Redis client · server-only</text></g>
+
+     <!-- redis -->
+     <g class="n" id="redis"><rect x="788" y="318" width="146" height="76" rx="10"/><text x="802" y="342">room hash</text><text class="sub" x="802" y="360">planning-poker:</text><text class="sub" x="802" y="374">room:&lt;id&gt;</text></g>
+     <text class="al" id="cmd" x="861" y="304" text-anchor="middle">HGETALL</text>
+
+     <!-- arrows -->
+     <path class="a" id="a-open" d="M250 200 C320 200 330 140 406 140" marker-start="url(#ah)" marker-end="url(#ah)"/>
+     <text class="al" id="l-open" x="272" y="150">page + JS</text>
+     <path class="a" id="a-create" d="M250 80 H406" marker-end="url(#ah)"/>
+     <text class="al" id="l-create" x="328" y="72" text-anchor="middle">POST /api/rooms</text>
+     <path class="a" id="a-poll" d="M250 216 H406" marker-end="url(#ah)"/>
+     <text class="al" id="l-poll" x="328" y="209" text-anchor="middle">GET every 2–15 s</text>
+     <path class="a" id="a-vote" d="M250 238 H406" marker-end="url(#ah)"/>
+     <text class="al" id="l-vote" x="328" y="257" text-anchor="middle">POST {type:"vote"}</text>
+     <path class="a" id="a-ls" d="M140 252 V328" marker-end="url(#ah)"/>
+     <text class="al" id="l-ls" x="150" y="292">player id</text>
+     <path class="a" id="a-c2l" d="M720 80 H752 V290 H722" marker-end="url(#ah)"/>
+     <path class="a" id="a-rr2l" d="M564 250 V266" marker-end="url(#ah)"/>
+     <path class="a" id="a-l2s" d="M564 312 V330" marker-end="url(#ah)"/>
+     <path class="a" id="a-s2r" d="M720 356 H786" marker-end="url(#ah)"/>
+    </svg>
+   </figure>
+
+   <div>
+    <div class="flows" role="group" aria-label="Choose a flow">
+     <button type="button" id="f-open" data-f="open">Open a room</button>
+     <button type="button" id="f-create" data-f="create">Create a room</button>
+     <button type="button" id="f-poll" data-f="poll" aria-pressed="true">Poll</button>
+     <button type="button" id="f-vote" data-f="vote">Vote</button>
+    </div>
+    <p class="flowtitle" id="ft">Every few seconds, each open tab asks for the room</p>
+    <ol class="steps" id="steps">
+     <li><code>use-room.ts</code> sends <code>GET /api/rooms/abc123</code> with your player id in the <code>x-player-id</code> header.</li>
+     <li><code>[id]/route.ts</code> checks the room code and calls <code>getRoom()</code>.</li>
+     <li><code>room.ts</code> reads the whole room hash with one <code>HGETALL</code>, records that you're still here, and hides other players' votes until reveal.</li>
+     <li>The JSON comes back and React redraws the table if anything changed.</li>
+    </ol>
+   </div>
+  </div>
+ </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+ <a href="#concepts">The big ideas</a>
+ <a href="#config">Project config</a>
+ <a href="#app">App and pages</a>
+ <a href="#room">Room page</a>
+ <a href="#api">API routes</a>
+ <a href="#lib">Shared logic</a>
+ <a href="#themes">Themes</a>
+ <a href="#generated">Generated files</a>
+</nav>
+
+<main>
+<section class="band" id="concepts">
+ <div class="wrap">
+  <h2>Folders become URLs, and each file runs on the server, in the browser, or both</h2>
+  <p>Before Next.js you'd usually build a React app and a separate server. Next.js puts both in one project. Where a file sits and what it's named decide what URL it answers and where it runs.</p>
+  <div class="cols">
+   <div>
+    <h3>Folder to URL (the App Router)</h3>
+    <div class="route"><code>app/page.tsx</code><span class="arr">→</span><span><span class="u">/</span><small>home page</small></span></div>
+    <div class="route"><code>app/room/[id]/page.tsx</code><span class="arr">→</span><span><span class="u">/room/abc123</span><small><code>[id]</code> matches any value</small></span></div>
+    <div class="route"><code>app/api/rooms/route.ts</code><span class="arr">→</span><span><span class="u">POST /api/rooms</span><small>backend endpoint</small></span></div>
+    <div class="route"><code>app/api/rooms/[id]/route.ts</code><span class="arr">→</span><span><span class="u">GET, POST /api/rooms/abc123</span><small>one room's endpoint</small></span></div>
+   </div>
+   <div>
+    <h3>File names Next.js treats specially</h3>
+    <p><code>page.tsx</code> is the page shown at that URL. <code>layout.tsx</code> wraps every page beneath it. <code>route.ts</code> is an API endpoint: export functions named <code>GET</code> or <code>POST</code> and they return data, not a page. <code>icon.svg</code> becomes the favicon.</p>
+    <p>Any other name, like <code>cards.tsx</code>, is an ordinary module that sits next to the page using it and never becomes a URL. A folder whose name starts with <code>_</code> is private and is never routed.</p>
+   </div>
+  </div>
+  <div class="split">
+   <div class="side s">
+    <h3>Server components (the default)</h3>
+    <p>Run on the server. Next.js turns them into HTML, and their code never goes to the browser. <code>layout.tsx</code> and <code>room/[id]/page.tsx</code> are server components. Files that start with <code>import "server-only"</code> go further: the build fails if browser code imports them, which keeps the Redis credentials and the host's secret id on the server.</p>
+   </div>
+   <div class="side c">
+    <h3>Client components (<code>"use client"</code>)</h3>
+    <p>Also sent to the browser as JavaScript, so they can use state, effects, clicks and <code>localStorage</code>. Your app is very interactive, so most of the UI is client code. Anything a client component imports runs in the browser too, which is why <code>cards.tsx</code> needs no directive of its own.</p>
+   </div>
+  </div>
+  <h3>Why there's a Redis database at all</h3>
+  <p>On Vercel, <code>next build</code> becomes static files plus serverless functions (your <code>route.ts</code> files). A function doesn't keep anything in memory between requests, so the room has to live in Upstash Redis, where every function can read it.</p>
+ </div>
+</section>
+
+<section class="band" id="config" style="background:var(--panel)">
+ <div class="wrap">
+  <h2>Project config tells the tools how to build</h2>
+  <div class="key"><span class="tag s">Server</span><span class="tag c">Browser</span><span class="tag b">Both</span><span class="tag x">Build tools</span></div>
+  <ul class="files">
+   <li><div class="fn"><code>package.json</code><br><span class="tag x">Build tools</span></div><div><p>The project's manifest. <code>scripts</code> gives you <code>npm run dev</code> (local server with hot reload), <code>build</code>, <code>start</code> and <code>lint</code>. <code>dependencies</code> are what the app needs to run: Next, React, <code>@upstash/redis</code>, <code>@vercel/analytics</code>, <code>server-only</code>. <code>devDependencies</code> are only for development: TypeScript, ESLint, Tailwind.</p></div></li>
+   <li><div class="fn"><code>package-lock.json</code><br><span class="tag x">Build tools</span></div><div><p>The exact version of every installed package, so your machine and every Vercel build install the same thing.</p><p class="why"><b>Why:</b> without it, a new release of a library could change your app between two deploys. Generated; never edit it by hand.</p></div></li>
+   <li><div class="fn"><code>next.config.ts</code><br><span class="tag x">Build tools</span></div><div><p>Settings for Next.js itself. It adds security headers to every response (for example, <code>frame-ancestors 'none'</code> stops another site loading your app in a hidden frame to trick a host into clicking Kick), turns on <code>cacheComponents</code> and <code>partialPrefetching</code>, and routes CSS through Tailwind's Turbopack loader, so there's no PostCSS config.</p></div></li>
+   <li><div class="fn"><code>tsconfig.json</code><br><span class="tag x">Build tools</span></div><div><p>TypeScript settings. <code>strict</code> turns on the strongest checks. <code>noEmit</code> means TypeScript only checks types and Next.js does the compiling. The <code>@/*</code> path lets you write <code>@/lib/room</code> instead of <code>../../../lib/room</code>.</p></div></li>
+   <li><div class="fn"><code>eslint.config.mjs</code><br><span class="tag x">Build tools</span></div><div><p>Lint rules from <code>eslint-config-next</code>: React and Next best practice, Core Web Vitals and TypeScript, ignoring generated folders like <code>.next/</code>.</p></div></li>
+   <li><div class="fn"><code>.gitignore</code><br><span class="tag x">Build tools</span></div><div><p>Keeps generated and secret files out of git: <code>node_modules</code>, <code>.next</code>, <code>.env*</code> (your Redis credentials) and <code>.vercel</code>.</p></div></li>
+   <li><div class="fn"><code>AGENTS.md</code></div><div><p>Instructions for AI coding assistants, written by <code>next dev</code>: read the docs bundled in <code>node_modules/next</code> instead of relying on memory, since this Next.js version differs from older ones.</p></div></li>
+   <li><div class="fn"><code>README.md</code>, <code>docs/screenshots/</code></div><div><p>Documentation for people, and the screenshots the README shows.</p></div></li>
+  </ul>
+ </div>
+</section>
+
+<section class="band" id="app">
+ <div class="wrap">
+  <h2>src/app holds the pages, and its layout wraps every one</h2>
+  <ul class="files">
+   <li><div class="fn"><code>app/layout.tsx</code><br><span class="tag s">Server</span></div><div><p>The root layout. It renders <code>&lt;html&gt;</code> and <code>&lt;body&gt;</code>, loads the Geist font through <code>next/font</code> (hosted with your app, not fetched from Google), imports <code>globals.css</code> and <code>themes.css</code>, puts the theme boot script in <code>&lt;head&gt;</code>, and exports <code>metadata</code>, which Next.js turns into the page title and description. It also adds <code>&lt;Analytics /&gt;</code> for Vercel page views.</p><p class="why"><b>Why:</b> every route needs the same HTML shell, and the theme has to be applied before anything paints; writing it once here means pages contain only their own content.</p></div></li>
+   <li><div class="fn"><code>app/page.tsx</code><br><span class="tag c">Browser</span></div><div><p>The home page at <code>/</code>. Picking a deck and pressing Create sends <code>POST /api/rooms</code> and moves to <code>/room/&lt;id&gt;</code> with <code>router.push</code>. Join accepts a code or a pasted link. The ⚙ button opens Settings.</p><p class="why"><b>Why client:</b> it needs state (the chosen deck, the typed code) and click handlers.</p></div></li>
+   <li><div class="fn"><code>app/globals.css</code><br><span class="tag c">Browser</span></div><div><p>Global styles. <code>@import "tailwindcss"</code> brings in the utility classes your components use (<code>rounded-lg bg-indigo-600</code>). It defines the dark variant (follow the system unless <code>data-scheme</code> forces one), the page colours that themes override, the font variable, and the spectators' floating-ghost animation.</p></div></li>
+   <li><div class="fn"><code>app/icon.svg</code><br><span class="tag x">Build tools</span></div><div><p>The poker-card favicon. Next.js picks it up because of the file name; no code refers to it.</p></div></li>
+  </ul>
+ </div>
+</section>
+
+<section class="band" id="room" style="background:var(--panel)">
+ <div class="wrap">
+  <h2>The room page is a server shell around a client app</h2>
+  <ul class="files">
+   <li><div class="fn"><code>room/[id]/page.tsx</code><br><span class="tag s">Server</span></div><div><p>Ten lines: <code>&lt;RoomView /&gt;</code> inside <code>&lt;Suspense&gt;</code>, which shows "Loading room…" until the client part is ready.</p><p class="why"><b>Why split it off:</b> the server can send this HTML straight away, while all the interactive code lives in the client component.</p></div></li>
+   <li><div class="fn"><code>room/[id]/room-view.tsx</code><br><span class="tag c">Browser</span></div><div><p>The room screen. It reads the room code from the URL with <code>useParams</code> and your saved id, name and role from <code>localStorage</code> through <code>useSyncExternalStore</code> (they're null during server rendering, where <code>localStorage</code> doesn't exist). It decides what to show: not found, removed, the join form, or the table and your hand.</p></div></li>
+   <li><div class="fn"><code>room/[id]/use-room.ts</code><br><span class="tag c">Browser</span></div><div><p>The real-time engine, as a custom hook. It polls the room every 2 s while busy, 6 s when idle, 15 s in a hidden tab, and stops in tabs that look forgotten, because each poll costs a function call and a Redis read. It sends actions, shows your vote before the server replies, ignores polls that started before an action you sent, and rejoins you if you drop out.</p></div></li>
+   <li><div class="fn"><code>room/[id]/header.tsx</code><br><span class="tag c">Browser</span></div><div><p>The top bar: room code, Copy invite link, Settings, closing time, your editable name, role picker and spectator toggle. <code>StoryInput</code> is the box for what's being estimated.</p></div></li>
+   <li><div class="fn"><code>room/[id]/cards.tsx</code><br><span class="tag c">Browser</span></div><div><p>What's on the table: <code>PlayerCard</code> (each seat, card face down or up), <code>SpectatorGhost</code>, <code>Hand</code> (the cards you pick from) and the host's kick button.</p></div></li>
+   <li><div class="fn"><code>room/[id]/results.tsx</code><br><span class="tag c">Browser</span></div><div><p>The summary after a reveal: each role's average and spread of votes, a consensus badge when everyone agrees, and the total of the role averages (Dev + QA). T-shirt sizes have no numbers, so they get no total.</p></div></li>
+   <li><div class="fn"><code>room/[id]/roles-ui.tsx</code><br><span class="tag c">Browser</span></div><div><p>Coloured <code>RoleBadge</code>s, the <code>RolePicker</code>, and the <code>RolesEditor</code> the host uses to add or remove roles.</p></div></li>
+  </ul>
+ </div>
+</section>
+
+<section class="band" id="api">
+ <div class="wrap">
+  <h2>API routes are the only door to the data</h2>
+  <p>The browser never talks to Redis. It calls these endpoints, and they check every request.</p>
+  <ul class="files">
+   <li><div class="fn"><code>api/rooms/route.ts</code><br><span class="tag s">Server</span></div><div><p><code>POST /api/rooms</code> creates a room. It checks the body, makes the caller the host, and returns <code>{ id }</code> with status 201.</p></div></li>
+   <li><div class="fn"><code>api/rooms/[id]/route.ts</code><br><span class="tag s">Server</span></div><div><p><code>GET</code> is the poll: it returns the room as the requesting player should see it. <code>POST</code> is an action: <code>parseAction</code> turns the untrusted JSON into a typed <code>Action</code> (join, vote, reveal, reset, kick, add-role, remove-role, story, leave), <code>applyAction</code> runs it, and the reply is the updated room so the client needn't poll again.</p></div></li>
+   <li><div class="fn"><code>api/request.ts</code><br><span class="tag s">Server</span></div><div><p>Helpers for both routes. <code>readBody</code> refuses bodies over 4 KB or anything that isn't a JSON object, <code>jsonError</code> builds error replies, <code>noStore</code> stops caching (room data changes constantly and differs per player), and <code>playerId</code> checks an id's format.</p></div></li>
+  </ul>
+ </div>
+</section>
+
+<section class="band" id="lib" style="background:var(--panel)">
+ <div class="wrap">
+  <h2>src/lib holds the rules, the storage and what both sides share</h2>
+  <ul class="files">
+   <li><div class="fn"><code>lib/room.ts</code><br><span class="tag s">Server</span></div><div><p>The game itself. A room is one Redis hash, with a field per player so two votes at the same moment can't overwrite each other. Player ids work like passwords (whoever holds the host's id is the host), so clients only ever see a hash of them. Votes stay hidden until reveal, except your own. Players show as away after 45 s without a poll and are dropped after 10 minutes. Rooms close 6 hours after creation. <code>applyAction</code> enforces who may do what: only the host reveals, resets or kicks; spectators can't vote; a room holds 50 players.</p></div></li>
+   <li><div class="fn"><code>lib/store.ts</code><br><span class="tag s">Server</span></div><div><p>Storage. It uses Upstash Redis when credentials are in the environment, and an in-memory store otherwise, which only works under <code>npm run dev</code>. It keeps the store on <code>globalThis</code> so hot reloads don't make a new one, and prefixes every key with <code>planning-poker:</code> so the database can be shared with other apps.</p></div></li>
+   <li><div class="fn"><code>lib/decks.ts</code><br><span class="tag b">Both</span></div><div><p>The four decks, plus <code>cardValue</code>, which turns "½" into 0.5 and "?", "☕" or "XL" into nothing, so averages count only numbers. The server uses it to reject invalid cards; the browser uses it to draw cards and work out results.</p></div></li>
+   <li><div class="fn"><code>lib/identity.ts</code><br><span class="tag c">Browser</span></div><div><p>Saves a random player id, your name and your role in <code>localStorage</code>. That's how the app has no sign-up but still knows you when you come back.</p></div></li>
+   <li><div class="fn"><code>lib/roles.ts</code><br><span class="tag b">Both</span></div><div><p>The <code>Role</code> type, the default roles (Dev, QA) and <code>roleIdFor</code>. A role's id is its name in lower case, so a saved role carries over to other rooms.</p></div></li>
+   <li><div class="fn"><code>lib/limits.ts</code><br><span class="tag b">Both</span></div><div><p>Length limits used by the inputs (<code>maxLength</code>) and enforced by the server. <code>cleanText</code> strips invisible and control characters, so nobody can disguise a name with tricks like right-to-left overrides.</p></div></li>
+   <li><div class="fn"><code>lib/api.ts</code><br><span class="tag b">Both</span></div><div><p>One constant: the <code>x-player-id</code> header name. The id goes in a header, not the URL, so it stays out of request logs.</p></div></li>
+  </ul>
+ </div>
+</section>
+
+<section class="band" id="themes">
+ <div class="wrap">
+  <h2>Themes are plain CSS switched by one attribute on &lt;html&gt;</h2>
+  <p>Each person picks a look in Settings (the ⚙ button). It's saved in their browser, so everyone in a room can use a different one.</p>
+  <ul class="files">
+   <li><div class="fn"><code>lib/themes.ts</code><br><span class="tag c">Browser</span></div><div><p>The list of themes (Original plus colour schemes such as Aurora and themed designs such as Poker table), with a swatch and whether each is light, dark or either. <code>applyTheme</code> sets <code>data-theme</code> and <code>data-scheme</code> on <code>&lt;html&gt;</code>. <code>themeBootScript</code> does the same as a tiny inline script.</p><p class="why"><b>Why the boot script:</b> React only runs after the page has painted, so without it a saved theme would flash the default look first.</p></div></li>
+   <li><div class="fn"><code>app/settings.tsx</code><br><span class="tag c">Browser</span></div><div><p><code>SettingsButton</code>: the ⚙ button and the dialog it opens, with a preview tile for each theme and a light, dark or match-system choice for themes that come in both. Used on the home page and in the room header.</p></div></li>
+   <li><div class="fn"><code>app/themes.css</code><br><span class="tag c">Browser</span></div><div><p>One block of CSS per theme, keyed on <code>[data-theme="…"]</code>. Colour schemes redefine Tailwind's colour variables (<code>bg-indigo-600</code> is <code>var(--color-indigo-600)</code>), which recolours everything at once. Themed designs also restyle parts of the page through the <code>data-ui</code> attributes the components carry, such as <code>seat</code>, <code>card</code> and <code>hand</code>.</p></div></li>
+  </ul>
+ </div>
+</section>
+
+<section class="band" id="generated" style="background:var(--panel)">
+ <div class="wrap">
+  <h2>Generated folders you'll see but never commit</h2>
+  <ul class="files">
+   <li><div class="fn"><code>node_modules/</code></div><div><p>The installed packages, rebuilt from <code>package-lock.json</code> by <code>npm install</code>.</p></div></li>
+   <li><div class="fn"><code>.next/</code></div><div><p>Build output and the dev server's cache.</p></div></li>
+   <li><div class="fn"><code>next-env.d.ts</code></div><div><p>TypeScript types that Next.js writes for itself.</p></div></li>
+   <li><div class="fn"><code>.vercel/</code>, <code>.env*.local</code></div><div><p>The link from this folder to your Vercel project, and environment variables such as the Redis credentials, if you've pulled them locally.</p></div></li>
+  </ul>
+ </div>
+</section>
+
+<section class="band sum">
+ <div class="wrap">
+  <h2>In one line</h2>
+  <p><code>src/app</code> holds the pages and endpoints, laid out by URL; <code>src/lib</code> holds the logic both sides share, with <code>server-only</code> guarding the secret parts; and the browser reaches Redis only through your own <code>/api</code> routes, which enforce every rule.</p>
+ </div>
+</section>
+</main>
+
+<script>
+{
+ const net = ['a-s2r','a-l2s','s-store','redis','s-lib'];
+ const F = {
+  open: {
+   t: 'Opening /room/abc123 loads a page, then a client app',
+   on: ['b-room','a-open','l-open','s-render','a-ls','l-ls','b-ls'],
+   cmd: '',
+   s: [
+    'The browser asks Vercel for <code>/room/abc123</code>.',
+    'Next.js matches <code>app/room/[id]/page.tsx</code>, wraps it in <code>layout.tsx</code> and sends HTML showing "Loading room…".',
+    'The browser downloads the JavaScript for <code>RoomView</code>, a client component, and runs it.',
+    '<code>RoomView</code> reads your player id from <code>localStorage</code> and starts the <code>useRoom</code> poll.'
+   ]
+  },
+  create: {
+   t: 'Pressing Create room makes a Redis hash and sends you to it',
+   on: ['b-home','a-create','l-create','s-create','a-c2l', ...net],
+   cmd: 'HSETNX meta · EXPIRE 6 h',
+   s: [
+    '<code>app/page.tsx</code> sends <code>POST /api/rooms</code> with the deck and your player id.',
+    '<code>api/rooms/route.ts</code> checks the body and calls <code>createRoom()</code>.',
+    '<code>room.ts</code> picks a random code and writes the room with <code>HSETNX</code>, which can\'t overwrite a live room, then sets it to expire in 6 hours.',
+    'The reply is <code>{ id }</code>, and <code>router.push</code> opens <code>/room/&lt;id&gt;</code>.'
+   ]
+  },
+  poll: {
+   t: 'Every few seconds, each open tab asks for the room',
+   on: ['b-room','a-poll','l-poll','a-ls','l-ls','b-ls','s-rr','a-rr2l', ...net],
+   cmd: 'HGETALL',
+   s: [
+    '<code>use-room.ts</code> sends <code>GET /api/rooms/abc123</code> with your player id in the <code>x-player-id</code> header.',
+    '<code>[id]/route.ts</code> checks the room code and calls <code>getRoom()</code>.',
+    '<code>room.ts</code> reads the whole room hash with one <code>HGETALL</code>, records that you\'re still here, and hides other players\' votes until reveal.',
+    'The JSON comes back and React redraws the table if anything changed.'
+   ]
+  },
+  vote: {
+   t: 'Clicking a card shows it at once, then saves it',
+   on: ['b-room','a-vote','l-vote','s-rr','a-rr2l', ...net],
+   cmd: 'HGETALL · HSET p:<pid>',
+   s: [
+    '<code>use-room.ts</code> highlights your card straight away, before the server replies.',
+    'It sends <code>POST /api/rooms/abc123</code> with <code>{type:"vote", value:"5"}</code>.',
+    '<code>parseAction</code> checks the body; <code>applyAction</code> rejects spectators, revealed rounds and cards not in the deck.',
+    'Your vote goes in your own field, <code>p:&lt;pid&gt;</code>, so it can\'t clash with anyone else\'s; the reply is the updated room.'
+   ]
+  }
+ };
+ const all = document.querySelectorAll('svg .n, svg .a, svg .al');
+ const cmd = document.getElementById('cmd');
+ const ft = document.getElementById('ft');
+ const steps = document.getElementById('steps');
+ const btns = document.querySelectorAll('.flows button');
+ function show(k) {
+  const f = F[k];
+  all.forEach(el => el.classList.toggle('on', f.on.includes(el.id)));
+  cmd.textContent = f.cmd;
+  cmd.classList.toggle('on', !!f.cmd);
+  ft.textContent = f.t;
+  steps.innerHTML = f.s.map(x => '<li>' + x + '</li>').join('');
+  btns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === k)));
+ }
+ btns.forEach(b => b.addEventListener('click', () => show(b.dataset.f)));
+ show('poll');
+}
+</script>
+</body>
+</html>

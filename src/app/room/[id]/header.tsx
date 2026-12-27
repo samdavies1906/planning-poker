@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SettingsButton } from "../../settings";
 import { useState } from "react";
 import { MAX_NAME_LENGTH, MAX_STORY_LENGTH } from "@/lib/limits";
 import type { Role, RoleId } from "@/lib/roles";
@@ -28,7 +29,7 @@ export function Header(props: {
   }
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3">
+    <header data-ui="header" className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3">
         <Link href="/" onClick={props.onLeave} className="font-bold tracking-tight">
           Planning Poker
@@ -96,6 +97,7 @@ export function Header(props: {
         <button onClick={props.onToggleSpectator} className="underline hover:text-zinc-800 dark:hover:text-zinc-200">
           {props.spectator ? "Join as voter" : "Switch to spectator"}
         </button>
+        <SettingsButton />
       </div>
     </header>
   );
@@ -120,6 +122,7 @@ export function StoryInput({ story, onSave }: { story: string; onSave: (story: s
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
       }}
+      data-ui="story"
       className="mt-6 w-full rounded-lg border border-transparent bg-transparent px-3 py-2 text-center text-lg font-medium hover:border-zinc-200 focus:border-zinc-300 focus:outline-none dark:hover:border-zinc-800 dark:focus:border-zinc-700"
     />
   );

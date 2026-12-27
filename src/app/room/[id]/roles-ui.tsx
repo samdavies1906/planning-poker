@@ -74,7 +74,7 @@ export function RolesEditor({
 }) {
   const [label, setLabel] = useState("");
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700">
+    <div data-ui="roles-editor" className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700">
       <span className="text-zinc-500">Roles:</span>
       {roles.map((role, i) => (
         <span
