@@ -11,3 +11,8 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # typescript-eslint (used by eslint-config-next) only supports TypeScript below 6.1, so
+      # newer versions break npm install. Remove this once its peer range allows them.
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
