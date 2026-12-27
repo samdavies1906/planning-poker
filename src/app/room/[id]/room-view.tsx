@@ -9,7 +9,7 @@ import { DEFAULT_ROLES, type Role, type RoleId } from "@/lib/roles";
 import { Hand, PlayerCard, SpectatorGhost } from "./cards";
 import { Header, StoryInput } from "./header";
 import { Results } from "./results";
-import { RolePicker, RolesEditor } from "./roles-ui";
+import { RolePicker } from "./roles-ui";
 import { type Identity, type Participant, useRoom } from "./use-room";
 
 // localStorage never changes under us, so there is nothing to subscribe to
@@ -115,26 +115,20 @@ export default function RoomView() {
         onRoleChange={(role) => joinAs({ ...joinedAs, role })}
         onToggleSpectator={() => joinAs({ ...joinedAs, spectator: !joinedAs.spectator })}
         onLeave={() => void send({ type: "leave" })}
+        onAddRole={(label) => send({ type: "add-role", label })}
+        onRemoveRole={(role) => void send({ type: "remove-role", role })}
       />
-
-      {isHost && (
-        <RolesEditor
-          roles={room.roles}
-          onAdd={(label) => send({ type: "add-role", label })}
-          onRemove={(role) => void send({ type: "remove-role", role })}
-        />
-      )}
 
       <StoryInput story={room.story} onSave={(story) => void send({ type: "story", story })} />
 
       {/* After a reveal, wide screens put the results (and any spectators) beside the table so
           the round fits on one screen without scrolling; narrow screens keep one column */}
       <section
-        className={
+        className={`flex flex-1 flex-col items-center justify-center ${
           room.revealed
-            ? "my-4 flex flex-1 flex-col items-center justify-center gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:content-center lg:items-center lg:gap-x-10"
-            : "my-8 flex flex-1 flex-col items-center justify-center gap-8"
-        }
+            ? "my-4 gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:content-center lg:gap-x-10"
+            : "my-8 gap-8"
+        }`}
       >
         <div className={`flex flex-col items-center lg:col-start-1 lg:row-span-2 lg:row-start-1 ${room.revealed ? "gap-6" : "gap-8"}`}>
           <div
@@ -156,7 +150,7 @@ export default function RoomView() {
               />
             ))}
           </div>
-  
+
           <div className="flex flex-col items-center gap-2">
             {isHost ? (
               <button

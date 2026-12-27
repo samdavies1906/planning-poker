@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { MAX_ROLE_LABEL, MAX_ROLES } from "@/lib/limits";
 import type { Role, RoleId } from "@/lib/roles";
+import { Dialog } from "../../dialog";
 
 // Badge colours, assigned to roles by their position in the room's list
 const ROLE_COLORS = [
@@ -16,13 +17,28 @@ const ROLE_COLORS = [
 
 const roleColor = (index: number) => ROLE_COLORS[Math.max(index, 0) % ROLE_COLORS.length];
 
-export function RoleBadge({ roles, role, large }: { roles: Role[]; role: RoleId; large?: boolean }) {
+export function RoleBadge({
+  roles,
+  role,
+  large,
+  className = "max-w-full",
+}: {
+  roles: Role[];
+  role: RoleId;
+  large?: boolean;
+  /** Width limit; the default keeps the badge inside its container */
+  className?: string;
+}) {
   const index = roles.findIndex((r) => r.id === role);
+  const label = roles[index]?.label ?? role;
   return (
+    // Long custom role names are cut short rather than wrapping; the full name shows on hover
     <span
-      className={`rounded font-medium ${large ? "px-2 py-0.5 text-sm" : "px-1.5 py-0.5 text-xs"} ${roleColor(index)}`}
+      data-ui="role-badge"
+      title={label}
+      className={`${className} truncate rounded font-medium ${large ? "px-2 py-0.5 text-sm" : "px-1.5 py-0.5 text-xs"} ${roleColor(index)}`}
     >
-      {roles[index]?.label ?? role}
+      {label}
     </span>
   );
 }
@@ -62,8 +78,71 @@ export function RolePicker({
   );
 }
 
-/** The host's bar for adding and removing the room's roles. */
-export function RolesEditor({
+/**
+ * The header's role chooser: a dropdown, so the header stays one line however many roles the
+ * room has. (The join form, which has room to spare, uses RolePicker instead.)
+ */
+export function RoleSelect({
+  roles,
+  value,
+  onChange,
+}: {
+  roles: Role[];
+  value: RoleId;
+  onChange: (role: RoleId) => void;
+}) {
+  return (
+    <label className="flex items-center gap-1.5">
+      Role
+      <select
+        data-ui="role-select"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-32 truncate rounded-md border border-zinc-300 bg-transparent py-1 pr-7 pl-2 text-[var(--foreground)] dark:border-zinc-700 [&>option]:bg-[var(--background)]"
+      >
+        {roles.map((role) => (
+          <option key={role.id} value={role.id}>
+            {role.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/**
+ * The host's "Roles" button and the dialog it opens for adding and removing the room's roles.
+ * A dialog rather than a bar, so adding roles never pushes the room down the page.
+ */
+export function RolesButton({
+  roles,
+  onAdd,
+  onRemove,
+}: {
+  roles: Role[];
+  onAdd: (label: string) => Promise<boolean>;
+  onRemove: (role: RoleId) => void;
+}) {
+  return (
+    <Dialog
+      title="Roles"
+      description={`Each player votes as one role, and results are averaged per role. Up to ${MAX_ROLES} roles.`}
+      width="w-[min(32rem,calc(100vw-2rem))]"
+      trigger={{
+        content: `Roles (${roles.length})`,
+        title: "Add or remove the room's roles",
+        ui: "roles-button",
+        className:
+          "rounded-md border border-zinc-300 px-2.5 py-1 text-[var(--foreground)] transition hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800",
+      }}
+    >
+      <RolesEditor roles={roles} onAdd={onAdd} onRemove={onRemove} />
+    </Dialog>
+  );
+}
+
+/** The roles list with remove buttons, and the form for adding one. */
+function RolesEditor({
   roles,
   onAdd,
   onRemove,
@@ -74,34 +153,35 @@ export function RolesEditor({
 }) {
   const [label, setLabel] = useState("");
   return (
-    <div data-ui="roles-editor" className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700">
-      <span className="text-zinc-500">Roles:</span>
-      {roles.map((role, i) => (
-        <span
-          key={role.id}
-          className={`flex items-center gap-1 rounded py-0.5 pr-1 pl-2 font-medium ${roleColor(i)}`}
-        >
-          {role.label}
-          {roles.length > 1 && (
-            <button
-              onClick={() => {
-                const fallback = roles.find((r) => r.id !== role.id)?.label;
-                if (window.confirm(`Remove the ${role.label} role? Anyone with it moves to ${fallback}.`)) {
-                  onRemove(role.id);
-                }
-              }}
-              aria-label={`Remove ${role.label} role`}
-              title={`Remove ${role.label} role`}
-              className="rounded px-1 opacity-60 hover:opacity-100"
-            >
-              ×
-            </button>
-          )}
-        </span>
-      ))}
-      {roles.length < MAX_ROLES && (
+    <>
+      <div data-ui="roles-editor" className="mb-4 flex flex-wrap gap-2 text-sm">
+        {roles.map((role, i) => (
+          <span
+            key={role.id}
+            className={`flex items-center gap-1 rounded py-0.5 pr-1 pl-2 font-medium ${roleColor(i)}`}
+          >
+            {role.label}
+            {roles.length > 1 && (
+              <button
+                onClick={() => {
+                  const fallback = roles.find((r) => r.id !== role.id)?.label;
+                  if (window.confirm(`Remove the ${role.label} role? Anyone with it moves to ${fallback}.`)) {
+                    onRemove(role.id);
+                  }
+                }}
+                aria-label={`Remove ${role.label} role`}
+                title={`Remove ${role.label} role`}
+                className="rounded px-1 text-base leading-none opacity-75 hover:opacity-100"
+              >
+                ×
+              </button>
+            )}
+          </span>
+        ))}
+      </div>
+      {roles.length < MAX_ROLES ? (
         <form
-          className="flex items-center gap-1"
+          className="flex items-center gap-2 text-sm"
           onSubmit={async (e) => {
             e.preventDefault();
             if (label.trim() && (await onAdd(label.trim()))) setLabel("");
@@ -113,17 +193,19 @@ export function RolesEditor({
             onChange={(e) => setLabel(e.target.value)}
             placeholder="New role, e.g. Design"
             aria-label="New role name"
-            className="w-44 rounded-md border border-zinc-300 bg-white px-2 py-0.5 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+            className="min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
           />
           <button
             type="submit"
             disabled={!label.trim()}
-            className="rounded-md border border-zinc-300 px-2 py-0.5 font-medium hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:hover:bg-zinc-800"
+            className="rounded-md border border-zinc-300 px-3 py-1.5 font-medium hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:hover:bg-zinc-800"
           >
             Add
           </button>
         </form>
+      ) : (
+        <p className="text-sm text-zinc-500">This room has the most roles it can have. Remove one to add another.</p>
       )}
-    </div>
+    </>
   );
 }

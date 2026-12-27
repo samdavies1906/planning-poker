@@ -47,7 +47,7 @@ export function PlayerCard({
         {player.name}
         {!player.online && " 💤"}
       </span>
-      <RoleBadge roles={roles} role={player.role} />
+      <RoleBadge roles={roles} role={player.role} className="max-w-[4.5rem]" />
     </div>
   );
 }
@@ -126,7 +126,7 @@ export function Hand({
   onPick: (value: string | null) => void;
 }) {
   return (
-    <section data-ui="hand" className="sticky bottom-0 -mx-4 border-t border-zinc-200 bg-[var(--background)]/90 px-4 pt-4 pb-6 backdrop-blur dark:border-zinc-800">
+    <section data-ui="hand" className="sticky bottom-0 z-20 -mx-4 border-t border-zinc-200 bg-[var(--background)]/90 px-4 pt-4 pb-6 backdrop-blur dark:border-zinc-800">
       <p className="mb-3 text-center text-sm text-zinc-500">
         Pick your card
       </p>
