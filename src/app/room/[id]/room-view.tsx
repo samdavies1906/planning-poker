@@ -127,48 +127,67 @@ export default function RoomView() {
 
       <StoryInput story={room.story} onSave={(story) => void send({ type: "story", story })} />
 
-      <section className="my-8 flex flex-1 flex-col items-center justify-center gap-8">
-        <div data-ui="table" className="flex flex-wrap justify-center gap-6">
-          {voters.length === 0 && <p className="text-zinc-500">Waiting for players…</p>}
-          {voters.map((p) => (
-            <PlayerCard
-              key={p.id}
-              player={p}
-              revealed={room.revealed}
-              isMe={p.id === room.me}
-              isHost={p.id === room.hostId}
-              roles={room.roles}
-              onKick={isHost && p.id !== room.me ? () => kick(p) : undefined}
-            />
-          ))}
-        </div>
-
-        <div className="flex flex-col items-center gap-2">
-          {isHost ? (
-            <button
-              data-ui="primary"
-              onClick={() => void send({ type: room.revealed ? "reset" : "reveal" })}
-              disabled={!room.revealed && votedCount === 0}
-              className="rounded-full bg-indigo-600 px-6 py-2.5 font-medium text-white shadow transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {room.revealed ? "Start new round" : "Reveal cards"}
-            </button>
-          ) : (
-            <p data-ui="pill" className="rounded-full border border-zinc-200 px-5 py-2 text-sm text-zinc-500 dark:border-zinc-800">
-              Waiting for {host?.name ?? "the host"} to{" "}
-              {room.revealed ? "start the next round" : "reveal"}
+      {/* After a reveal, wide screens put the results (and any spectators) beside the table so
+          the round fits on one screen without scrolling; narrow screens keep one column */}
+      <section
+        className={
+          room.revealed
+            ? "my-4 flex flex-1 flex-col items-center justify-center gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:content-center lg:items-center lg:gap-x-10"
+            : "my-8 flex flex-1 flex-col items-center justify-center gap-8"
+        }
+      >
+        <div className={`flex flex-col items-center lg:col-start-1 lg:row-span-2 lg:row-start-1 ${room.revealed ? "gap-6" : "gap-8"}`}>
+          <div
+            data-ui="table"
+            // Lets themes that size their own cards shrink them after a reveal too (themes.css)
+            data-revealed={room.revealed || undefined}
+            className={`flex flex-wrap justify-center ${room.revealed ? "gap-4" : "gap-6"}`}
+          >
+            {voters.length === 0 && <p className="text-zinc-500">Waiting for players…</p>}
+            {voters.map((p) => (
+              <PlayerCard
+                key={p.id}
+                player={p}
+                revealed={room.revealed}
+                isMe={p.id === room.me}
+                isHost={p.id === room.hostId}
+                roles={room.roles}
+                onKick={isHost && p.id !== room.me ? () => kick(p) : undefined}
+              />
+            ))}
+          </div>
+  
+          <div className="flex flex-col items-center gap-2">
+            {isHost ? (
+              <button
+                data-ui="primary"
+                onClick={() => void send({ type: room.revealed ? "reset" : "reveal" })}
+                disabled={!room.revealed && votedCount === 0}
+                className="rounded-full bg-indigo-600 px-6 py-2.5 font-medium text-white shadow transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {room.revealed ? "Start new round" : "Reveal cards"}
+              </button>
+            ) : (
+              <p data-ui="pill" className="rounded-full border border-zinc-200 px-5 py-2 text-sm text-zinc-500 dark:border-zinc-800">
+                Waiting for {host?.name ?? "the host"} to{" "}
+                {room.revealed ? "start the next round" : "reveal"}
+              </p>
+            )}
+            <p className="text-sm text-zinc-500">
+              {room.revealed ? `Round ${room.round} results` : `${votedCount} of ${voters.length} voted`}
             </p>
-          )}
-          <p className="text-sm text-zinc-500">
-            {room.revealed ? `Round ${room.round} results` : `${votedCount} of ${voters.length} voted`}
-          </p>
-          {actionError && <p className="text-sm text-red-500">{actionError}</p>}
+            {actionError && <p className="text-sm text-red-500">{actionError}</p>}
+          </div>
         </div>
 
-        {room.revealed && <Results voters={voters} roles={room.roles} />}
+        {room.revealed && (
+          <div className="flex w-full justify-center lg:col-start-2 lg:row-start-1">
+            <Results voters={voters} roles={room.roles} />
+          </div>
+        )}
 
         {spectators.length > 0 && (
-          <div className="flex flex-col items-center gap-2">
+          <div className="flex flex-col items-center gap-2 lg:col-start-2">
             <p className="text-xs font-medium tracking-wide text-zinc-400 uppercase">Watching</p>
             <div className="flex flex-wrap justify-center gap-5">
               {spectators.map((p, i) => (
@@ -186,11 +205,11 @@ export default function RoomView() {
         )}
       </section>
 
-      {!joinedAs.spectator && (
+      {/* Hidden after a reveal: it can't be used then, and your card is face up on the table */}
+      {!joinedAs.spectator && !room.revealed && (
         <Hand
           cards={room.cards}
           selected={me?.vote ?? null}
-          disabled={room.revealed}
           onPick={(value) => void vote(value)}
         />
       )}

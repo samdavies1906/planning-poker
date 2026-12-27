@@ -20,14 +20,16 @@ export function PlayerCard({
 }) {
   const faceUp = revealed && player.vote !== null;
   return (
-    <div data-ui="seat" className="group relative flex w-20 flex-col items-center gap-1.5">
+    // Smaller after a reveal, so the table and the results fit on one screen
+    <div data-ui="seat" className={`group relative flex flex-col items-center gap-1.5 ${revealed ? "w-16" : "w-20"}`}>
       {onKick && <KickButton name={player.name} onKick={onKick} />}
       <div
         data-ui="card"
         data-state={faceUp ? "up" : player.voted ? "down" : revealed ? "none" : "empty"}
         data-value={faceUp ? (player.vote ?? undefined) : undefined}
         className={[
-          "flex h-28 w-20 items-center justify-center rounded-xl border-2 text-2xl font-bold transition-all duration-300",
+          "flex items-center justify-center rounded-xl border-2 font-bold transition-all duration-300",
+          revealed ? "h-20 w-14 text-xl" : "h-28 w-20 text-2xl",
           faceUp
             ? "border-indigo-500 bg-white text-indigo-600 dark:bg-zinc-900"
             : player.voted
@@ -117,18 +119,16 @@ function KickButton({ name, onKick }: { name: string; onKick: () => void }) {
 export function Hand({
   cards,
   selected,
-  disabled,
   onPick,
 }: {
   cards: readonly string[];
   selected: string | null;
-  disabled: boolean;
   onPick: (value: string | null) => void;
 }) {
   return (
     <section data-ui="hand" className="sticky bottom-0 -mx-4 border-t border-zinc-200 bg-[var(--background)]/90 px-4 pt-4 pb-6 backdrop-blur dark:border-zinc-800">
       <p className="mb-3 text-center text-sm text-zinc-500">
-        {disabled ? "Start a new round to vote again" : "Pick your card"}
+        Pick your card
       </p>
       <div className="flex flex-wrap justify-center gap-2">
         {cards.map((card) => {
@@ -138,7 +138,6 @@ export function Hand({
               key={card}
               data-ui="hand-card"
               data-value={card}
-              disabled={disabled}
               aria-pressed={isSelected}
               onClick={() => onPick(isSelected ? null : card)}
               className={[
@@ -146,7 +145,6 @@ export function Hand({
                 isSelected
                   ? "-translate-y-2 border-indigo-600 bg-indigo-600 text-white shadow-lg"
                   : "border-indigo-300 text-indigo-600 hover:-translate-y-1 hover:border-indigo-500 dark:border-indigo-800 dark:text-indigo-400",
-                disabled ? "cursor-not-allowed opacity-50 hover:translate-y-0" : "",
               ].join(" ")}
             >
               {card}
