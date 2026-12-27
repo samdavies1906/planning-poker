@@ -27,6 +27,8 @@ export const metadata: Metadata = {
     locale: "en_GB",
   },
   twitter: { card: "summary_large_image", title: SITE_TITLE, description: SITE_DESCRIPTION },
+  // Google Search Console ownership check; keep it, or the property loses verification
+  verification: { google: "gCSUwsx2ct7bl6p6SFsCWiuJN9rOPeYwLRot_t5ltGA" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
