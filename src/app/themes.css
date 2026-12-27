@@ -358,6 +358,15 @@
   font-size: 1.9rem;
   box-shadow: 0 4px 10px #0007;
 }
+/* After a reveal: a smaller table and cards, so the results fit beside them on one screen */
+[data-theme="felt"] [data-ui="table"][data-revealed] {
+  padding: 1.75rem 2rem;
+}
+[data-theme="felt"] [data-ui="table"][data-revealed] [data-ui="card"] {
+  width: 3.5rem;
+  height: 5rem;
+  font-size: 1.4rem;
+}
 [data-theme="felt"] [data-ui="seat"]:nth-child(even) [data-ui="card"] {
   color: #1c1c1c;
 }
@@ -912,6 +921,12 @@
   font-size: 2rem;
   box-shadow: 0 8px 12px -6px #00000059, 0 2px 0 #00000014;
   transform: rotate(-3deg);
+}
+/* After a reveal: smaller notes, so the results fit beside them on one screen */
+[data-theme="notebook"] [data-ui="table"][data-revealed] [data-ui="card"] {
+  width: 4rem;
+  height: 4rem;
+  font-size: 1.5rem;
 }
 [data-theme="notebook"] [data-ui="seat"]:nth-child(3n + 2) [data-ui="card"] {
   transform: rotate(2.5deg);
