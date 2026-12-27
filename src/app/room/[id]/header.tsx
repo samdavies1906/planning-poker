@@ -3,7 +3,7 @@ import { SettingsButton } from "../../settings";
 import { useState } from "react";
 import { MAX_NAME_LENGTH, MAX_STORY_LENGTH } from "@/lib/limits";
 import type { Role, RoleId } from "@/lib/roles";
-import { RolePicker } from "./roles-ui";
+import { RoleSelect, RolesButton } from "./roles-ui";
 
 export function Header(props: {
   roomId: string;
@@ -17,6 +17,9 @@ export function Header(props: {
   onRoleChange: (role: RoleId) => void;
   onToggleSpectator: () => void;
   onLeave: () => void;
+  /** Host only: manage the room's roles */
+  onAddRole?: (label: string) => Promise<boolean>;
+  onRemoveRole?: (role: RoleId) => void;
 }) {
   const [copied, setCopied] = useState(false);
   // null = not editing the name
@@ -48,7 +51,8 @@ export function Header(props: {
           {new Date(props.closesAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
         </span>
       </div>
-      <div className="flex flex-wrap items-center gap-3 text-sm text-zinc-500">
+      {/* ml-auto keeps your controls on the right when they wrap onto a second line */}
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-3 text-sm text-zinc-500">
         {editingName === null ? (
           <span className="flex items-center gap-1.5">
             {props.isHost && "👑"}
@@ -93,7 +97,10 @@ export function Header(props: {
             </button>
           </form>
         )}
-        <RolePicker roles={props.roles} value={props.role} onChange={props.onRoleChange} />
+        <RoleSelect roles={props.roles} value={props.role} onChange={props.onRoleChange} />
+        {props.isHost && props.onAddRole && props.onRemoveRole && (
+          <RolesButton roles={props.roles} onAdd={props.onAddRole} onRemove={props.onRemoveRole} />
+        )}
         <button onClick={props.onToggleSpectator} className="underline hover:text-zinc-800 dark:hover:text-zinc-200">
           {props.spectator ? "Join as voter" : "Switch to spectator"}
         </button>

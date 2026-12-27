@@ -9,7 +9,7 @@ import { DEFAULT_ROLES, type Role, type RoleId } from "@/lib/roles";
 import { Hand, PlayerCard, SpectatorGhost } from "./cards";
 import { Header, StoryInput } from "./header";
 import { Results } from "./results";
-import { RolePicker, RolesEditor } from "./roles-ui";
+import { RolePicker } from "./roles-ui";
 import { type Identity, type Participant, useRoom } from "./use-room";
 
 // localStorage never changes under us, so there is nothing to subscribe to
@@ -115,15 +115,9 @@ export default function RoomView() {
         onRoleChange={(role) => joinAs({ ...joinedAs, role })}
         onToggleSpectator={() => joinAs({ ...joinedAs, spectator: !joinedAs.spectator })}
         onLeave={() => void send({ type: "leave" })}
+        onAddRole={(label) => send({ type: "add-role", label })}
+        onRemoveRole={(role) => void send({ type: "remove-role", role })}
       />
-
-      {isHost && (
-        <RolesEditor
-          roles={room.roles}
-          onAdd={(label) => send({ type: "add-role", label })}
-          onRemove={(role) => void send({ type: "remove-role", role })}
-        />
-      )}
 
       <StoryInput story={room.story} onSave={(story) => void send({ type: "story", story })} />
 

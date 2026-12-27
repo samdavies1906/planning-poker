@@ -9,7 +9,8 @@
  *
  * Themed designs do that too, then restyle parts of the page through their data-ui hooks:
  * panel, primary, title, header, story, table, seat, card (data-state up / down / empty /
- * none, data-value), hand, hand-card, ghost, pill, total, bar, roles-editor, mini-card.
+ * none, data-value; table has data-revealed after a reveal), hand, hand-card, ghost, pill,
+ * total, bar, role-badge, roles-editor, roles-button, role-select, mini-card.
  *
  * Decorative text added with content: (suits, brackets, ticks) has empty alt text
  * (content: "…" / ""), so screen readers skip it.
@@ -80,6 +81,10 @@
   background: #121a31cc;
   backdrop-filter: blur(12px);
   box-shadow: 0 0 0 1px #ffffff0d, 0 20px 40px -20px #000c;
+}
+/* Dialogs sit over the room, so the glass would let the cards show through */
+[data-theme="aurora"] dialog[data-ui="panel"] {
+  background: #121a31;
 }
 [data-theme="aurora"] [data-ui="title"],
 [data-theme="aurora"] [data-ui="total"] {
@@ -288,6 +293,9 @@
 [data-theme="synthwave"] [data-ui="bar"] {
   background-image: linear-gradient(90deg, #22e4ff, #ff2fa8);
   box-shadow: 0 0 10px #ff2fa888;
+}
+[data-theme="synthwave"] dialog[data-ui="panel"] {
+  background: #1b0f38;
 }
 [data-theme="synthwave"] [data-ui="panel"] {
   background: #1b0f38cc;
@@ -616,7 +624,7 @@
   fill: var(--phosphor);
 }
 /* Role badges go monochrome to fit the screen */
-[data-theme="terminal"] [data-ui="seat"] > span:last-child,
+[data-theme="terminal"] [data-ui="role-badge"],
 [data-theme="terminal"] [data-ui="roles-editor"] > span[class*="bg-"] {
   background: transparent;
   color: var(--phosphor);
@@ -796,6 +804,9 @@
   background: #0f3c72d9;
   border: 1.5px solid var(--line);
   box-shadow: 6px 6px 0 -4px #0f3c72, 6px 6px 0 -2.5px var(--line);
+}
+[data-theme="blueprint"] dialog[data-ui="panel"] {
+  background: #0f3c72;
 }
 [data-theme="blueprint"] [data-ui="card"] {
   border: 1.5px solid var(--line);
