@@ -124,11 +124,11 @@ export default function RoomView() {
       {/* After a reveal, wide screens put the results (and any spectators) beside the table so
           the round fits on one screen without scrolling; narrow screens keep one column */}
       <section
-        className={
+        className={`flex flex-1 flex-col items-center justify-center ${
           room.revealed
-            ? "my-4 flex flex-1 flex-col items-center justify-center gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:content-center lg:items-center lg:gap-x-10"
-            : "my-8 flex flex-1 flex-col items-center justify-center gap-8"
-        }
+            ? "my-4 gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:content-center lg:gap-x-10"
+            : "my-8 gap-8"
+        }`}
       >
         <div className={`flex flex-col items-center lg:col-start-1 lg:row-span-2 lg:row-start-1 ${room.revealed ? "gap-6" : "gap-8"}`}>
           <div
@@ -150,7 +150,7 @@ export default function RoomView() {
               />
             ))}
           </div>
-  
+
           <div className="flex flex-col items-center gap-2">
             {isHost ? (
               <button

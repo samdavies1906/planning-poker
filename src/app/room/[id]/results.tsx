@@ -9,10 +9,12 @@ function summarize(votes: string[]) {
   const distribution = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   const numeric = votes.map(cardValue).filter((n): n is number => n !== null);
   const average = numeric.length ? numeric.reduce((a, b) => a + b, 0) / numeric.length : null;
-  return { distribution, average, consensus: counts.size === 1 };
+  // One vote alone isn't agreement
+  return { distribution, average, consensus: counts.size === 1 && votes.length > 1 };
 }
 
 const fmt = (n: number | null) => (n === null ? "—" : String(Number(n.toFixed(1))));
+const votesLabel = (n: number) => `${n} vote${n === 1 ? "" : "s"}`;
 
 /** After a reveal: each role's average and spread, plus the total of the averages. */
 export function Results({ voters, roles }: { voters: Participant[]; roles: Role[] }) {
@@ -46,13 +48,11 @@ export function Results({ voters, roles }: { voters: Participant[]; roles: Role[
           <p className="text-sm text-zinc-500">Total points</p>
           <p data-ui="total" className="text-4xl font-bold">{fmt(total)}</p>
         </div>
-        {compact ? (
-          <p className="text-right text-sm text-zinc-500">Sum of {byRole.length} role averages</p>
-        ) : (
-          <p className="text-right text-sm text-zinc-500">
-            {byRole.map((r) => `${r.role.label} ${fmt(r.average)}`).join(" + ")}
-          </p>
-        )}
+        <p className="text-right text-sm text-zinc-500">
+          {compact
+            ? `Sum of ${byRole.length} role averages`
+            : byRole.map((r) => `${r.role.label} ${fmt(r.average)}`).join(" + ")}
+        </p>
       </div>
       {compact ? (
         <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -60,7 +60,7 @@ export function Results({ voters, roles }: { voters: Participant[]; roles: Role[
             <li key={r.role.id} className="flex items-center gap-3 py-1 text-sm">
               <span className="flex w-36 shrink-0 items-center gap-1">
                 <RoleBadge roles={roles} role={r.role.id} />
-                {r.consensus && r.votes.length > 1 && <span title="Consensus">🎉</span>}
+                {r.consensus && <span title="Consensus">🎉</span>}
               </span>
               <span className="min-w-0 flex-1 truncate text-zinc-500" title="Votes: card × count">
                 {r.distribution.map(([card, count]) => `${card}×${count}`).join("  ")}
@@ -68,7 +68,7 @@ export function Results({ voters, roles }: { voters: Participant[]; roles: Role[
               <span className="shrink-0 text-right">
                 <span className="text-lg font-bold">{fmt(r.average)}</span>{" "}
                 <span className="text-xs text-zinc-500">
-                  {r.votes.length} vote{r.votes.length === 1 ? "" : "s"}
+                  {votesLabel(r.votes.length)}
                 </span>
               </span>
             </li>
@@ -82,14 +82,14 @@ export function Results({ voters, roles }: { voters: Participant[]; roles: Role[
               <section key={r.role.id}>
                 <div className="mb-3 flex items-center justify-between">
                   <RoleBadge roles={roles} role={r.role.id} large />
-                  {r.consensus && r.votes.length > 1 && (
+                  {r.consensus && (
                     <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">🎉 Consensus</span>
                   )}
                 </div>
                 <p className="mb-3">
                   <span className="text-2xl font-bold">{fmt(r.average)}</span>{" "}
                   <span className="text-sm text-zinc-500">
-                    avg of {r.votes.length} vote{r.votes.length === 1 ? "" : "s"}
+                    avg of {votesLabel(r.votes.length)}
                   </span>
                 </p>
                 <ul className="space-y-1.5">

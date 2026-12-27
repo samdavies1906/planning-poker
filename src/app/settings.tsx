@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
+import { Dialog } from "./dialog";
 import {
   APPEARANCE_KEY,
   applyTheme,
@@ -35,51 +36,30 @@ function choose(theme: Theme, appearance: Appearance) {
 
 /** The ⚙ button and the settings dialog it opens. Settings are saved in this browser. */
 export function SettingsButton() {
-  const dialog = useRef<HTMLDialogElement>(null);
   return (
-    <>
-      <button
-        onClick={() => dialog.current?.showModal()}
-        aria-label="Settings"
-        title="Settings"
-        className="flex h-8 w-8 items-center justify-center rounded-md border border-zinc-300 text-base text-zinc-600 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-      >
-        ⚙
-      </button>
-      <dialog
-        ref={dialog}
-        data-ui="panel"
-        aria-labelledby="settings-title"
-        // A click on the dialog itself, not its contents, is a click on the backdrop
-        onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[min(44rem,calc(100vw-2rem))] rounded-2xl border border-zinc-200 bg-white p-0 text-[var(--foreground)] shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        <SettingsPanel onClose={() => dialog.current?.close()} />
-      </dialog>
-    </>
+    <Dialog
+      title="Settings"
+      width="w-[min(44rem,calc(100vw-2rem))]"
+      trigger={{
+        content: "⚙",
+        label: "Settings",
+        title: "Settings",
+        className:
+          "flex h-8 w-8 items-center justify-center rounded-md border border-zinc-300 text-base text-zinc-600 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800",
+      }}
+    >
+      <SettingsPanel />
+    </Dialog>
   );
 }
 
-function SettingsPanel({ onClose }: { onClose: () => void }) {
+function SettingsPanel() {
   const theme = themeById(useSetting(THEME_KEY, "original"));
   const appearance = useSetting(APPEARANCE_KEY, "system") as Appearance;
   const groups = [...new Set(THEMES.map((t) => t.group))];
 
   return (
-    <div className="p-5 sm:p-6">
-      <div className="mb-5 flex items-center justify-between">
-        <h2 id="settings-title" className="text-lg font-semibold">
-          Settings
-        </h2>
-        <button
-          onClick={onClose}
-          aria-label="Close settings"
-          className="rounded-md px-2 py-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-        >
-          ✕
-        </button>
-      </div>
-
+    <>
       {groups.map((group) => (
         <section key={group} className="mb-5">
           <h3 className="mb-2 text-sm font-medium text-zinc-500">{group}</h3>
@@ -119,7 +99,7 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
       </section>
 
       <p className="text-xs text-zinc-400">Saved in this browser, so each person can pick their own look.</p>
-    </div>
+    </>
   );
 }
 

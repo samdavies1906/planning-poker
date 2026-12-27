@@ -17,9 +17,9 @@ export function Header(props: {
   onRoleChange: (role: RoleId) => void;
   onToggleSpectator: () => void;
   onLeave: () => void;
-  /** Host only: manage the room's roles */
-  onAddRole?: (label: string) => Promise<boolean>;
-  onRemoveRole?: (role: RoleId) => void;
+  /** Used by the host's Roles dialog */
+  onAddRole: (label: string) => Promise<boolean>;
+  onRemoveRole: (role: RoleId) => void;
 }) {
   const [copied, setCopied] = useState(false);
   // null = not editing the name
@@ -32,8 +32,8 @@ export function Header(props: {
   }
 
   return (
-    <header data-ui="header" className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-3">
+    <header data-ui="header" className="flex flex-col items-center gap-3">
+      <div className="flex flex-wrap items-center justify-center gap-3">
         <Link href="/" onClick={props.onLeave} className="font-bold tracking-tight">
           Planning Poker
         </Link>
@@ -51,8 +51,8 @@ export function Header(props: {
           {new Date(props.closesAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
         </span>
       </div>
-      {/* ml-auto keeps your controls on the right when they wrap onto a second line */}
-      <div className="ml-auto flex flex-wrap items-center justify-end gap-3 text-sm text-zinc-500">
+      {/* Room details, then your own controls: two centred rows at every width */}
+      <div className="flex flex-wrap items-center justify-center gap-3 text-sm text-zinc-500">
         {editingName === null ? (
           <span className="flex items-center gap-1.5">
             {props.isHost && "👑"}
@@ -98,7 +98,7 @@ export function Header(props: {
           </form>
         )}
         <RoleSelect roles={props.roles} value={props.role} onChange={props.onRoleChange} />
-        {props.isHost && props.onAddRole && props.onRemoveRole && (
+        {props.isHost && (
           <RolesButton roles={props.roles} onAdd={props.onAddRole} onRemove={props.onRemoveRole} />
         )}
         <button onClick={props.onToggleSpectator} className="underline hover:text-zinc-800 dark:hover:text-zinc-200">

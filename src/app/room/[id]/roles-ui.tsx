@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { MAX_ROLE_LABEL, MAX_ROLES } from "@/lib/limits";
 import type { Role, RoleId } from "@/lib/roles";
+import { Dialog } from "../../dialog";
 
 // Badge colours, assigned to roles by their position in the room's list
 const ROLE_COLORS = [
@@ -29,14 +30,15 @@ export function RoleBadge({
   className?: string;
 }) {
   const index = roles.findIndex((r) => r.id === role);
+  const label = roles[index]?.label ?? role;
   return (
     // Long custom role names are cut short rather than wrapping; the full name shows on hover
     <span
       data-ui="role-badge"
-      title={roles[index]?.label ?? role}
+      title={label}
       className={`${className} truncate rounded font-medium ${large ? "px-2 py-0.5 text-sm" : "px-1.5 py-0.5 text-xs"} ${roleColor(index)}`}
     >
-      {roles[index]?.label ?? role}
+      {label}
     </span>
   );
 }
@@ -121,45 +123,21 @@ export function RolesButton({
   onAdd: (label: string) => Promise<boolean>;
   onRemove: (role: RoleId) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   return (
-    <>
-      <button
-        onClick={() => dialog.current?.showModal()}
-        title="Add or remove the room's roles"
-        data-ui="roles-button"
-        className="rounded-md border border-zinc-300 px-2.5 py-1 text-[var(--foreground)] transition hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-      >
-        Roles ({roles.length})
-      </button>
-      <dialog
-        ref={dialog}
-        data-ui="panel"
-        aria-labelledby="roles-title"
-        // A click on the dialog itself, not its contents, is a click on the backdrop
-        onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-zinc-200 bg-white p-0 text-[var(--foreground)] shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        <div className="p-5 sm:p-6">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 id="roles-title" className="text-lg font-semibold">
-              Roles
-            </h2>
-            <button
-              onClick={() => dialog.current?.close()}
-              aria-label="Close roles"
-              className="rounded-md px-2 py-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-            >
-              ✕
-            </button>
-          </div>
-          <p className="mb-4 text-sm text-pretty text-zinc-500">
-            Each player votes as one role, and results are averaged per role. Up to {MAX_ROLES} roles.
-          </p>
-          <RolesEditor roles={roles} onAdd={onAdd} onRemove={onRemove} />
-        </div>
-      </dialog>
-    </>
+    <Dialog
+      title="Roles"
+      description={`Each player votes as one role, and results are averaged per role. Up to ${MAX_ROLES} roles.`}
+      width="w-[min(32rem,calc(100vw-2rem))]"
+      trigger={{
+        content: `Roles (${roles.length})`,
+        title: "Add or remove the room's roles",
+        ui: "roles-button",
+        className:
+          "rounded-md border border-zinc-300 px-2.5 py-1 text-[var(--foreground)] transition hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800",
+      }}
+    >
+      <RolesEditor roles={roles} onAdd={onAdd} onRemove={onRemove} />
+    </Dialog>
   );
 }
 
